@@ -11,5 +11,6 @@ This repository contains the additional material of the paper
 |---|---|---|
 | [`lean/`](lean/) | Lean certificate: a Lean proof of the results of the paper | Placeholder |
 | [`explainer/`](explainer/) | Interactive HTML page with graphical explanations of the gadgets in the paper | Placeholder |
+| [`ai-results/`](ai-results/) | AI results that are still to be investigated: not verified by us | Placeholder |
 
-Both folders are placeholders for now. We will add the material here.
+All folders are placeholders for now. We will add the material here.
