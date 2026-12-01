@@ -5,4 +5,11 @@ This repository contains the additional material of the paper
 > Marten Folkertsma and Florian Speelman,
 > *Shallow quantum circuits are deeper than you think*.
 
-The repository is empty for now. We will add the material here.
+## Contents
+
+| Folder | Material | Status |
+|---|---|---|
+| [`lean/`](lean/) | Lean certificate: a Lean proof of the results of the paper | Placeholder |
+| [`explainer/`](explainer/) | Interactive HTML page with graphical explanations of the gadgets in the paper | Placeholder |
+
+Both folders are placeholders for now. We will add the material here.
