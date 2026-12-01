@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gadgets and rewrites — LAQCC compression</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/katex/katex.min.js"></script>
+<script src="lib.js"></script>
+<script src="ch4.js"></script>
+<script src="ch5.js"></script>
+<script src="ch6a.js"></script>
+<script src="ch6b.js"></script>
+<script src="ch6c.js"></script>
+<script src="ch6d.js"></script>
+<script src="sec2x.js"></script>
+<script src="sec3x.js"></script>
+<script src="sec4x.js"></script>
+<script src="sec5a.js"></script>
+<script src="sec5b.js"></script>
+<script src="sec5c.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav id="toc"><div class="brand">Gadgets &amp; rewrites</div></nav>
+<main>
+
+<header class="top">
+  <div class="kicker">Shallow quantum circuits are deeper than you think · interactive companion</div>
+  <h1>Every step of the paper as a gadget</h1>
+  <ol class="tex">
+    <li>Each card is one step of the paper. Its green tag is the gadget number. The labels next to it are the paper's: section, lemma, figure.</li>
+    <li><b>Sections 2 and 3</b> show each tool on its own. <b>Section 4</b> builds the Hadamard–diagonal chain. <b>Section 5</b> compresses it. <b>Section 6</b> applies the theorem.</li>
+    <li>Press <b>Play</b>, or step with the arrows. Yellow buttons change bits.</li>
+    <li>Gates with a <b>dotted yellow outline</b> open a window one level down.</li>
+    <li>The step map below lists all <b id="stepcount"></b> gadgets by paper label.</li>
+  </ol>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--live);border-color:var(--live);border-radius:50%"></i>live state</span>
+    <span><i class="sw" style="background:#3a1f1e;border-color:var(--pauli)"></i>Pauli byproduct or error</span>
+    <span><i class="sw" style="background:#35232f;border-color:var(--rec)"></i>record (kept outcome) or diagonal</span>
+    <span><i class="sw" style="background:#242d27;border-color:var(--fresh)"></i>fresh wire or Bell pair</span>
+    <span><i class="sw" style="background:#33301f;border-color:var(--live);border-style:dashed"></i>click to open</span>
+  </div>
+  <div id="stepmap" aria-label="Step map: every gadget by paper label"></div>
+</header>
+
+<!-- ======================= SECTION 3 ======================= -->
+<h2 class="chap" id="sec3" data-sec="3" data-nav="§3 · The gadgets">Section 3 · Teleportation, graph-state routing, and catalyst splitting</h2>
+<p class="chaplead tex">Two tools: gate teleportation and graph states. Both trade depth for Pauli byproducts. Cliffords keep the byproducts Pauli. A $T$ gate does not. The catalyst gadgets at the end fix that.</p>
+
+<section class="card" id="g-tele" data-nav="§3.1 Teleportation" data-src="teleportation.tex:11">
+  <div class="kick">§3.1</div>
+  <h3>Teleportation and the Pauli frame</h3>
+  <p class="ans tex">A Bell measurement moves a state. It leaves a Pauli $X^xZ^z$ behind: the byproduct. <b>We record the Pauli. We do not correct it.</b></p>
+  <div data-scene="tele"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>Bell basis $\{(X^xZ^z\otimes I)|\Phi^+\rangle\}_{x,z}$ with $|\Phi^+\rangle=(|00\rangle+|11\rangle)/\sqrt2$. Outcome $(x,z)$ leaves $X^xZ^z|\psi\rangle$ on the other half.</p>
+  <p>Pauli frame: a vector $f=(f_X,f_Z)\in\mathbb F_2^{2n}$. The physical state is $X^{f_X}Z^{f_Z}|\psi\rangle$.</p></div>
+  <p class="src tex">§3.1. The teleportation identity is checked by scripts/check_teleportation_mbqc.py.</p>
+</section>
+
+<section class="card" id="g-choi" data-nav="§3.2 Gate teleportation" data-src="teleportation.tex:23">
+  <div class="kick">§3.2 · Lemma 3.1</div>
+  <h3>Gate teleportation: the gate waits in a Choi state</h3>
+  <p class="ans tex">Apply $U$ to halves of Bell pairs before the input exists. Then teleport the input into it. <b>The gate acts offline. The price is a Pauli $P$ in front of $U$.</b></p>
+  <div data-scene="choi"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 3.1 · Gate teleportation</span><p>Let $U$ act on $k$ qubits. Let $|\psi\rangle$ be a $k$-qubit input state, possibly entangled with a reference. Prepare the Choi state $(I\otimes U)|\Phi^+\rangle^{\otimes k}$. Bell-measure each input qubit with the matching qubit of the first half. On outcome $P=\bigotimes_{i=1}^kX^{x_i}Z^{z_i}$ the second half is, up to a global phase, in the state $$UP|\psi\rangle=\bigl(UPU^\dagger\bigr)\,U|\psi\rangle .$$</p></div>
+  <p class="src tex">Shown for $k=2$ with $U=CNOT$ (control $b_1$) or $U=CZ$. Checked by scripts/check_web_sec3.py, part (1).</p>
+</section>
+
+<section class="card" id="g-gtele" data-nav="§3.2 Back in time" data-src="teleportation.tex:32">
+  <div class="kick">§3.2 · Figure 1</div>
+  <h3>Two gates in one layer: back in time</h3>
+  <p class="ans tex">Put the next gate $U_2$ on a Bell half. The Bell measurement sends the state <b>back in time</b> through it. $U_1$ and $U_2$ run in one layer.</p>
+  <div data-scene="gtele"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$\bigl(\langle\Phi^+|(P^\dagger\otimes I)\otimes I\bigr)\bigl(U_1\otimes I\otimes U_2\bigr)|\psi\rangle|\Phi^+\rangle=\tfrac12\,(-1)^{xz}\,U_2\,P\,U_1|\psi\rangle,\qquad P=X^xZ^z .$$ Clifford $U_2$: the byproduct $U_2PU_2^\dagger$ is a Pauli, and the correction $P'=(U_2PU_2^\dagger)^\dagger$ removes it. With $U_1=I$ this is Lemma 3.1.</p></div>
+  <p class="src tex">Mirrors Figure 1. The identity and the push rules for $H$, $S$, $T$ are checked by scripts/check_web_sec3.py, part (2).</p>
+</section>
+
+<section class="card" id="g-flat" data-nav="§3.2 Flattening" data-src="teleportation.tex:40">
+  <div class="kick">§3.2 · Figure 2</div>
+  <h3>Flattening a whole circuit</h3>
+  <p class="ans tex">Every layer after the first gets its own Bell pairs. All layers act at once. <b>Flattening works for Cliffords and stops at $T$.</b></p>
+  <div data-scene="flat"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>A depth-$D$ circuit $C=L_D\cdots L_1$ on $n$ qubits becomes one layer of gates and one layer of Bell measurements on $n+2n(D-1)$ qubits. The output is $$L_D\,P_{D-1}\,L_{D-1}\cdots P_2\,L_2\,P_1\,L_1|\psi\rangle,\qquad P_j=\textstyle\bigotimes_iX^{x_{j,i}}Z^{z_{j,i}} .$$</p></div>
+  <p class="src tex">Mirrors Figure 2. The figure leaves $C_1,C_2$ general; the animation takes $C_2=CNOT$ (control $q_2$, target $q_3$) to show values. Checked by scripts/check_web_sec3.py, part (3).</p>
+</section>
+
+<section class="card" id="g-cliff" data-nav="§3.2 Clifford layers" data-src="teleportation.tex:47">
+  <div class="kick">§3.2 · Clifford layers</div>
+  <h3>Clifford layers: the frame is linear</h3>
+  <p class="ans tex">Each Pauli byproduct passes every later Clifford layer and stays a Pauli. <b>The final frame is a linear map of the outcomes: $f=Mr$.</b> Parities need only fanout.</p>
+  <div data-scene="cliff"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$L_D\,P_{D-1}\cdots P_1\,L_1|\psi\rangle=i^{k(r)}\,P_{\rm fin}\,L_D\cdots L_1|\psi\rangle,\qquad P_{\rm fin}=X^{f_X}Z^{f_Z},\quad f=Mr,\quad M\in\mathbb F_2^{2n\times2n(D-1)} .$$ $M$ depends only on the circuit. So every Clifford circuit has a constant-depth implementation in $\mathsf{QNC}^0_f$.</p></div>
+  <p class="src tex">One-qubit companion example ($L_2=S$, $L_3=H$), not a figure of the paper. Here $M=\begin{pmatrix}1&amp;1&amp;0&amp;1\\1&amp;0&amp;1&amp;0\end{pmatrix}$ on $r=(x_1,z_1,x_2,z_2)$. Checked by scripts/check_web_sec3.py, part (4).</p>
+</section>
+
+<section class="card" id="g-tx" data-nav="§3.2 Non-Clifford T layers" data-src="teleportation.tex:79">
+  <div class="kick">§3.2 · Non-Clifford T layers</div>
+  <h3>Why a $T$ gate stops the flattening</h3>
+  <p class="ans tex">An $X$ byproduct in front of $T$ comes out with an extra $S$. <b>$S$ is not a Pauli. It cannot join the frame.</b> Ordinarily each $T$ layer costs one new round of adaptivity.</p>
+  <div data-scene="txs"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$TX=e^{-i\pi/4}\,SXT,\qquad TZ=ZT .$$ The error $S$ depends on earlier outcomes. It does not commute past later non-diagonal layers. It needs the correction $S^\dagger$.</p></div>
+  <p class="src tex">§3.2 and §3.4. Checked by scripts/check_web_sec3.py, part (5).</p>
+</section>
+
+<section class="card" id="g-gdef" data-nav="§3.3 Graph state" data-src="teleportation.tex:91">
+  <div class="kick">§3.3 · Definition 3.2</div>
+  <h3>Graph state: one $CZ$ per edge</h3>
+  <p class="ans tex">Start with $|+\rangle$ on every vertex. Apply $CZ$ on every edge. <b>Each vertex $v$ gives one stabilizer: $X$ on $v$, $Z$ on its neighbours.</b></p>
+  <div data-scene="gstate"></div>
+  <div class="rule lemma tex"><span class="lbl">Definition 3.2 · Graph state</span><p>Let $G=(V,E)$ be a graph. The graph state is $$|G\rangle=\prod_{\{u,v\}\in E}CZ_{uv}\,|+\rangle^{\otimes V} .$$ It is the unique joint $+1$ eigenstate of the stabilizers $K_v=X_v\prod_{u\in N(v)}Z_u$ for $v\in V$, where $N(v)=\{u\in V:\{u,v\}\in E\}$ is the neighbourhood of $v$.</p></div>
+  <p class="src tex">Example graph with five vertices. Checked by scripts/check_web_sec3.py, part (6), and for a random graph by scripts/check_teleportation_mbqc.py.</p>
+</section>
+
+<section class="card" id="g-graph" data-nav="§3.3 Z measurement cuts" data-src="teleportation.tex:103">
+  <div class="kick">§3.3 · Z measurement rule</div>
+  <h3>A $Z$ measurement cuts</h3>
+  <p class="ans tex">We only measure in the Pauli bases $X$ and $Z$. <b>Measuring a vertex in $Z$ removes it and all its edges.</b> Its neighbours get a Pauli $Z^t$.</p>
+  <div data-scene="zcut"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>Measure vertex $v$ in the $Z$ basis with outcome $t$. Then $v$ and all its edges are removed. The neighbours of $v$ receive the byproduct $Z^t$.</p></div>
+  <p class="src tex">§3.3, first rule. Checked on the rail swap graph by scripts/check_rail_swap.py.</p>
+</section>
+
+<section class="card" id="g-xpass" data-nav="§3.3 X measurement passes on" data-src="teleportation.tex:105">
+  <div class="kick">§3.3 · X measurement rule</div>
+  <h3>An $X$ measurement passes the state on</h3>
+  <p class="ans tex">Join $|\psi\rangle$ to a fresh $|+\rangle$ with $CZ$. Measure the first qubit in $X$. <b>The state moves one step and picks up $X^sH$.</b> Two steps give a Pauli.</p>
+  <div data-scene="xpass"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>One step: $X^sH|\psi\rangle$. Two steps with outcomes $s_1,s_2$: $$X^{s_2}H\,X^{s_1}H=X^{s_2}Z^{s_1} .$$ Both rules are Clifford. So all such measurements run in one round, and the byproducts form a Pauli frame.</p></div>
+  <p class="src tex">§3.3, second rule. The one-step identity is checked by scripts/check_teleportation_mbqc.py.</p>
+</section>
+
+<section class="card" id="g-rail" data-nav="§3.3 Rail swap" data-src="teleportation.tex:111">
+  <div class="kick">§3.3 · The rail swap gadget · Figure 3 · Eq. (1)</div>
+  <h3>The rail swap</h3>
+  <p class="ans tex">One graph, two routes. Inputs $A,B$, outputs $A',B'$, four bridges $m_1,\dots,m_4$. The bit $x$ picks <b>straight or crossed</b>. It enters only through the choice of measurement basis.</p>
+  <div data-scene="rail"></div>
+  <div class="rule tex"><span class="lbl">Byproduct (1)</span><p>Edges: $A-m_1-A'$, $A-m_2-B'$, $B-m_3-A'$, $B-m_4-B'$. Measure $A,B$ in $X$. For $x=0$ measure $m_1,m_4$ in $X$ and $m_2,m_3$ in $Z$. For $x=1$ swap the roles. Each output receives $$X^{s_{\rm br}}\,Z^{s_{\rm in}+t_1+t_2} .$$ A selected outcome is $s_{\rm sel}=s_0+x\,(s_0+s_1)$. So the byproduct has degree at most two over $\mathbb F_2$ in $x$ and the outcomes.</p></div>
+  <p class="src tex">Mirrors Figure 3; the button $x$ switches between its two panels. Routing and byproduct are checked by scripts/check_rail_swap.py.</p>
+</section>
+
+<section class="card" id="g-tstep1" data-nav="§3.4 Step 1: teleport through T" data-src="teleportation.tex:160">
+  <div class="kick">§3.4 · Step 1</div>
+  <h3>Step 1: teleport through $T$</h3>
+  <p class="ans tex">The qubit arrives with a Pauli frame. Gate teleportation through $T$ adds a Bell byproduct. <b>The gadget sees the total: $x=x_0+f_X$, $z=z_0+f_Z$.</b> It must apply $S^\dagger$ exactly when $x=1$.</p>
+  <div data-scene="ttel"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$T\,X^{x_0}Z^{z_0}\,X^{f_X}Z^{f_Z}|\psi\rangle=(-1)^{z_0f_X}\,TX^xZ^z|\psi\rangle,\qquad x=x_0+f_X,\quad z=z_0+f_Z .$$ $$S^{\dagger x}\,TX^xZ^z=e^{-i\pi x/4}\,X^xZ^z\,T .$$ The $Z$ bit needs no correction, because $TZ=ZT$.</p></div>
+  <p class="src tex">§3.4, Step 1. Both identities are checked by scripts/check_web_sec3.py, part (5), and by scripts/check_t_gadget.py.</p>
+</section>
+
+<section class="card" id="g-tgad" data-nav="§3.4 Step 2: two rail swaps" data-src="teleportation.tex:176">
+  <div class="kick">§3.4 · Step 2 · Figure 4</div>
+  <h3>Step 2: apply $S^{\dagger x}$ with two rail swaps</h3>
+  <p class="ans tex">Live state on rail $A$, dummy $|0\rangle$ on rail $B$, a fixed $S^\dagger$ on rail $B$. <b>For $x=1$ both rail swaps cross and the state passes $S^\dagger$. For $x=0$ it skips it.</b></p>
+  <div data-scene="tgad"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>Modulo the Pauli byproducts of the two rail swaps, rail $A$ ends with $$S^{\dagger x}\,TX^xZ^z|\psi\rangle=e^{-i\pi x/4}\,X^xZ^z\,T|\psi\rangle .$$ No gate is classically controlled: $x$ only selects the measurement bases inside the two rail swaps. It works because $S^\dagger$ is Clifford: Pauli byproducts pass through it.</p></div>
+  <p class="src tex">Mirrors Figure 4; the button $x$ switches between its two panels. Here $(a_k,c_k)$ stands for byproduct (1) of rail swap $k$ on the live state. The full gadget is simulated by scripts/check_t_frame_update.py.</p>
+</section>
+
+<section class="card" id="g-tlayer" data-nav="§3.4 A full T layer" data-src="teleportation.tex:190">
+  <div class="kick">§3.4 · Parallelizing a full T layer</div>
+  <h3>A whole $T$ layer costs one adaptive round</h3>
+  <p class="ans tex">One gadget per $T$ gate, on disjoint qubits. Each switches on its own bit $x_i=x_{0,i}+f_{X,i}$. <b>All gadgets run in parallel. The layer costs one adaptive round.</b></p>
+  <div data-scene="tlayer"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>One gadget uses a constant number of fresh qubits: one Bell pair, one dummy, two rail swaps. Each $x_i$ must be known before its rail swaps choose their bases. So a layer of $T$ gates takes one adaptive measurement round after the Bell measurements, whatever the number of $T$ gates.</p></div>
+  <p class="src tex">Schematic of the paragraph "Parallelizing a full $T$ layer" in §3.4, for three qubits. The rail swaps are drawn as in Figure 4.</p>
+</section>
+
+<section class="card" id="g-tlem" data-nav="§3.4 Lemma 3.3 frame update" data-src="teleportation.tex:197">
+  <div class="kick">§3.4 · Lemma 3.3</div>
+  <h3>The measured $T$-correction gadget: the new frame</h3>
+  <p class="ans tex">Every stage of the gadget adds one term to the Pauli frame. <b>The term $a_1x$ is a product. The frame is no longer linear: it has degree two.</b></p>
+  <div data-scene="tlem"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 3.3 · Measured $T$-correction gadget</span><p>Given an input qubit in state $X^{f_X}Z^{f_Z}|\psi\rangle$, gate teleportation through $T$ (with Bell outcome $(x_0,z_0)$) followed by two rail swaps controlled on $x=x_0+f_X$ around a fixed $S^\dagger$ gate on a dummy rail outputs $X^{f'_X}Z^{f'_Z}T|\psi\rangle$ (up to an outcome-dependent global phase), using $O(1)$ fresh qubits and one adaptive measurement round after the Bell measurement. The updated Pauli frame is $$f'_X=f_X+x_0+a_1+a_2,\qquad f'_Z=f_Z+z_0+c_1+c_2+a_1x ,$$ where $(a_k,c_k)$ is the byproduct (1) of rail swap $k\in\{1,2\}$. Each of $f'_X,f'_Z$ has degree at most $2$ over $\mathbb F_2$ in $(f_X,f_Z,x_0,z_0)$ and the rail-swap outcomes.</p></div>
+  <p class="tex">After one gadget the frame is a polynomial of degree two. The next gadget switches on $x_0+f_X$, so further layers multiply these polynomials and the degree grows. Section 4 keeps the two routes, switches graph edges instead of bases, and adds frame relaying to stop that growth.</p>
+  <p class="src tex">The values $a_k,c_k$ are computed from random rail-swap outcomes with the formulas of scripts/check_t_frame_update.py, which simulates the whole gadget and checks this frame update.</p>
+</section>
+
+<section class="card" id="g-parid" data-nav="§3.5 Signed parities" data-src="teleportation.tex:238">
+  <div class="kick">§3.5 · The first trick</div>
+  <h3>A product of bits is a signed sum of parities</h3>
+  <p class="ans tex">A phase monomial of degree $k$ is the gate $C_kZ|x\rangle=(-1)^{x_1\cdots x_k}|x\rangle$. <b>Over the integers, $2^{k-1}x_1\cdots x_k$ is a signed sum of parities. Each parity is one bit.</b></p>
+  <div data-scene="parid"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$\sum_{\emptyset\ne S\subseteq[k]}(-1)^{|S|-1}\bigoplus_{i\in S}x_i=2^{k-1}\,x_1x_2\cdots x_k .$$ For $k=2$: $x_1+x_2-(x_1\oplus x_2)=2\,x_1x_2$. The sum is $2^{k-1}$ when all $x_i=1$ and $0$ otherwise.</p></div>
+  <p class="src tex">§3.5 and the proof of Lemma 3.4. The identity is checked for $k\le8$ by scripts/check_catalyst_split.py.</p>
+</section>
+
+<section class="card" id="g-kappa" data-nav="§3.5 Catalyst state" data-src="teleportation.tex:272">
+  <div class="kick">§3.5 · The CZ gate · Figure 5(a)</div>
+  <h3>The catalyst state $|\kappa\rangle$</h3>
+  <p class="ans tex">Three registers $\kappa_1,\kappa_2,\kappa_{12}$, each a number modulo $4$, one-hot on four qubits. <b>$|\kappa\rangle$ has amplitude $+$ where the sum is $0$ and $-$ where the sum is $2$.</b> A shift of the sum by $2$ flips its sign.</p>
+  <div data-scene="kappa"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$|C_j\rangle$ is the uniform superposition over all $(\kappa_1,\kappa_2,\kappa_{12})$ with $\kappa_1+\kappa_2+\kappa_{12}\equiv j\pmod 4$. The catalyst is $$|\kappa\rangle=\tfrac1{\sqrt2}\bigl(|C_0\rangle-|C_2\rangle\bigr) .$$ Adding $\pm1$ to one register maps $|C_j\rangle$ to $|C_{j\pm1}\rangle$.</p></div>
+  <p class="src tex">§3.5, paragraph "The CZ gate". The buttons pick one of the $64$ basis states. The state and its shifts are checked by scripts/check_catalyst_split.py.</p>
+</section>
+
+<section class="card" id="g-plus1" data-nav="§3.5 +1 as two swap layers" data-src="teleportation.tex:277">
+  <div class="kick">§3.5 · The CZ gate · Figure 5(b)</div>
+  <h3>Adding $+1$ on a one-hot register: two layers of swaps</h3>
+  <p class="ans tex">On a one-hot register, $+1$ is the cyclic shift $e_0\to e_1\to e_2\to e_3\to e_0$. <b>It factors into two layers of disjoint swaps: $+1=BA_+$.</b> One bit $p_S$ controls both layers.</p>
+  <div data-scene="shift"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$A_+\colon j\mapsto-j$ swaps $e_1\leftrightarrow e_3$. $A_-\colon j\mapsto2-j$ swaps $e_0\leftrightarrow e_2$. $B\colon j\mapsto1-j$ swaps $e_0\leftrightarrow e_1$ and $e_2\leftrightarrow e_3$. $$(BA_+)(j)=j+1,\qquad(BA_-)(j)=j-1\pmod 4,\qquad A_+^2=A_-^2=B^2=I .$$ With fanout copies of $p_S$, each layer is one layer of controlled swaps.</p></div>
+  <p class="src tex">Mirrors Figure 5(b). Use the button "shift" for $-1=BA_-$. Checked by scripts/check_web_sec3.py, part (7).</p>
+</section>
+
+<section class="card" id="g-cat" data-nav="§3.5 CZ from three shifts" data-src="teleportation.tex:284">
+  <div class="kick">§3.5 · The CZ gate · Figure 5(a)</div>
+  <h3>$CZ$ from three single-bit shifts</h3>
+  <p class="ans tex">Three controlled shifts: $\kappa_1\mathrel{+}=x_1$, $\kappa_2\mathrel{+}=x_2$, $\kappa_{12}\mathrel{-}=x_1\oplus x_2$. <b>Each reads one bit. Together they move the sum by $2x_1x_2$ and flip the sign of $|\kappa\rangle$ when $x_1x_2=1$.</b></p>
+  <div data-scene="cat"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$|x_1x_2\rangle|\kappa\rangle\;\mapsto\;(-1)^{x_1x_2}|x_1x_2\rangle|\kappa\rangle .$$ This is a $CZ$, with the catalyst returned. The three shift blocks act on disjoint registers. So they commute and can run in any order, or in parallel.</p></div>
+  <p class="src tex">Mirrors Figure 5(a). The shift gates open Figure 5(b). Checked by scripts/check_catalyst_split.py.</p>
+</section>
+
+<section class="card" id="g-catk" data-nav="§3.5 Catalyst splitting" data-src="teleportation.tex:302">
+  <div class="kick">§3.5 · Lemma 3.4</div>
+  <h3>Catalyst splitting for any $C_kZ$</h3>
+  <p class="ans tex">One register $\kappa_S$ and one shift block $V_S$ for every nonempty subset $S$. <b>$C_kZ$ becomes $2^k-1$ commuting blocks. Each is controlled by one parity $p_S$.</b> The catalyst comes back unchanged.</p>
+  <div data-scene="catk"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 3.4 · Catalyst splitting</span><p>For every $k\ge1$ and $N=2^k$ there is a catalyst state $|\kappa\rangle$ on $(2^k-1)\,2^k&lt;4^k$ qubits (one one-hot $\mathbb Z_N$ register $\kappa_S$ per nonempty subset $S\subseteq[k]$, preparable exactly by a clean Clifford+$T$ circuit of size depending only on $k$) such that a $C_kZ$ gate decomposes into $2^k-1$ commuting shift blocks (comprising $(2^k-1)^2&lt;4^k$ controlled swaps in total) acting on $|\kappa\rangle$: $$\Bigl(\prod_{\emptyset\ne S\subseteq[k]}V_S\Bigr)|x\rangle|\kappa\rangle=(-1)^{x_1x_2\cdots x_k}\,|x\rangle|\kappa\rangle\qquad\text{for all }x\in\{0,1\}^k .$$ The blocks $V_S=(BA_S)^{p_S}$ act on disjoint registers and commute. Each $V_S$ applies two ordered matchings of disjoint swaps ($A_S$ with $N/2-1$ swaps, then $B$ with $N/2$ swaps, adding $(-1)^{|S|-1}p_S\bmod N$ to $\kappa_S$), all controlled by the single parity $p_S=\bigoplus_{i\in S}x_i$. The parities with $|S|\ge2$ are computed and uncomputed with CNOTs on $2^k-1-k$ clean auxiliary qubits.</p></div>
+  <p class="src tex">Shown for $k=3$ ($CCZ$, $N=8$) and $k=2$. $|\kappa\rangle=(|C_0\rangle-|C_{N/2}\rangle)/\sqrt2$ as in the proof. Checked by scripts/check_catalyst_split.py. The preparation circuit of the proof is not drawn.</p>
+</section>
+
+<section class="card" id="g-swapeig" data-nav="§3.5 Consuming the catalyst" data-src="teleportation.tex:334">
+  <div class="kick">§3.5 · Consuming the catalyst</div>
+  <h3>A Bell state is an eigenstate of its swap</h3>
+  <p class="ans tex">The layer $B$ pairs every qubit of a register. Each Bell state on a pair is an eigenstate of the swap on that pair. <b>Only the singlet has eigenvalue $-1$. So a Bell measurement can replace the layer $B$.</b></p>
+  <div data-scene="swapeig"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>On a pair $\tau$, $\alpha_\tau$ and $\beta_\tau$ are the eigenbits of $XX$ and $ZZ$. In the Bell basis $(X^{x_\tau}Z^{z_\tau}\otimes I)|\Phi^+\rangle$ of §3.1: $\alpha_\tau=z_\tau$ and $\beta_\tau=x_\tau$. $$\mathrm{SWAP}_\tau\text{ has eigenvalue }(-1)^{\alpha_\tau\beta_\tau} .$$</p></div>
+  <p class="src tex">§3.5, paragraph "Consuming the catalyst". Checked by scripts/check_web_sec3.py, part (8).</p>
+</section>
+
+<section class="card" id="g-catbell" data-nav="§3.5 Bell readout" data-src="teleportation.tex:340">
+  <div class="kick">§3.5 · Lemma 3.5 · Figure 6(a)</div>
+  <h3>Consuming the catalyst: Bell readout</h3>
+  <p class="ans tex">If the catalyst is not needed afterwards, measure it along the pairs of $B$. <b>The second swap layer $B$ becomes a Pauli $Z$ on the data.</b> Each block needs one swap layer instead of two.</p>
+  <div data-scene="catbell"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 3.5 · Catalyst splitting with Bell readout</span><p>Take $k$, $|\kappa\rangle$, $A_S$, $B$ and $p_S$ as in Lemma 3.4. Apply only the first layers $\prod_SA_S^{p_S}$, and measure each register $\kappa_S$ in the Bell basis along the pairs of $B$. Let $\langle\gamma|$ be the outcome, and let $m_S=\sum_\tau\alpha_\tau\beta_\tau\bmod2$ be the singlet parity on $\kappa_S$. Then for all $x\in\{0,1\}^k$, $$\langle\gamma|\Bigl(\prod_{\emptyset\ne S\subseteq[k]}A_S^{p_S}\Bigr)|x\rangle|\kappa\rangle=\langle\gamma|\kappa\rangle\,(-1)^{x_1x_2\cdots x_k}\prod_{i=1}^kZ_i^{\,z_i}\,|x\rangle,\qquad z_i=\sum_{S\ni i}m_S\bmod2 .$$ The outcome $\gamma$ has probability $|\langle\gamma|\kappa\rangle|^2$, independent of $x$. The data receive $C_kZ$ followed by the Pauli $Z^z$, where each $z_i$ is quadratic in the Bell outcomes. The catalyst is consumed.</p></div>
+  <p class="src tex">Mirrors Figure 6(a): one block on a $\mathbb Z_4$ register. Checked by scripts/check_catalyst_bell_readout.py.</p>
+</section>
+
+<section class="card" id="g-catbell2" data-nav="§3.5 CZ, consumed catalyst" data-src="teleportation.tex:374">
+  <div class="kick">§3.5 · Figure 6(b)</div>
+  <h3>$CZ$ with a consumed catalyst</h3>
+  <p class="ans tex">Only the first swap layers $A_+,A_+,A_-$ act. Each register is read out along $B$. <b>The singlet parities $m_1,m_2,m_{12}$ give the Pauli correction on $x_1,x_2$.</b></p>
+  <div data-scene="catbell2"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>For $CZ$, $B$ pairs $(e_0,e_1)$ and $(e_2,e_3)$ on each register, so $m_S=\alpha_{01}\beta_{01}+\alpha_{23}\beta_{23}$. The correction is $$Z_1^{\,m_1+m_{12}}\,Z_2^{\,m_2+m_{12}} .$$ Section 5.3 uses this readout for every catalyst of the merge.</p></div>
+  <p class="src tex">Mirrors Figure 6(b). The buttons set $m_1,m_2,m_{12}$ by hand; their distribution $|\langle\gamma|\kappa\rangle|^2$ is not simulated. The amplitude is checked by scripts/check_catalyst_bell_readout.py, the correction by scripts/check_web_sec3.py, part (9).</p>
+</section>
+
+<section class="card" id="g-coh" data-nav="§3.6 Records" data-src="teleportation.tex:378">
+  <div class="kick">§3.6</div>
+  <h3>Coherent measurements and records</h3>
+  <p class="ans tex">To remove the adaptive rounds, defer every measurement. <b>An $X$ measurement becomes a Hadamard. The wire keeps the would-be outcome: a record.</b> A Bell measurement becomes a CNOT and a Hadamard.</p>
+  <div data-scene="cohx"></div>
+  <div data-scene="cohbell"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$X$-basis measurement $\to$ $H$. Bell measurement on $u,v$ $\to$ $CNOT_{uv}$, then $H_u$; equivalently $H_uH_v\,CZ_{uv}\,H_v$. The outcomes stay on their wires in the computational basis.</p>
+  <p><b>Records</b>: these wires. <b>Data</b>: the $n$ qubits carrying $|\psi\rangle$. All remaining qubits are auxiliary.</p>
+  <p>Clifford segment: a Pauli correction becomes a CNOT or $CZ$ controlled by a parity of records. After $T$ gadgets the frame has higher degree, and a routing choice such as the rail swap becomes a record-controlled diagonal phase. Section 4 builds it.</p></div>
+  <p class="src tex">§3.6. The paper has no figure for this subsection. Checked by scripts/check_web_sec3.py, part (10).</p>
+</section>
+
+<!-- ======================= SECTION 4 ======================= -->
+<h2 class="chap" id="sec4" data-sec="4" data-nav="§4 · To Hadamard–diagonal chains">Section 4 · From Clifford+T to Hadamard–diagonal chains</h2>
+<p class="chaplead tex">Goal: rewrite a Clifford$+T$ circuit as $C_{\rm out}\,H D_m\cdots H D_2\,H D_1\,C_{\rm in}$. One constant-depth layer, then diagonals with Hadamards in between.</p>
+
+<section class="card" data-stale="1" data-src="construction.tex:7" id="s-toggle" data-nav="Step 1 · A switch is a phase">
+  <div class="kick">Step 1 · §5.1</div>
+  <h3>A graph is a phase. A switch is a phase too.</h3>
+  <p class="ans tex">Do not change the measurement basis. <b>Change the graph, by a phase that depends on $x$.</b> Then every gate in the gadget is diagonal and commutes.</p>
+  <div data-scene="toggle"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$|G\rangle = 2^{-|V|/2}\sum_y(-1)^{G(y)}|y\rangle,\qquad G(y)=\sum_{\{u,v\}\in E}y_uy_v,\qquad G_{\rm switch}=(y_A+y_B)(y_{A'}+y_{B'}) .$$</p></div>
+</section>
+
+<section class="card" data-stale="1" data-src="construction.tex:40" id="s-crs" data-nav="Step 2 · Coherent rail swap">
+  <div class="kick">Step 2 · §5.1 · Appendix C</div>
+  <h3>The coherent rail swap</h3>
+  <p class="ans tex">A switched hop, then a straight hop. The qubit $x$ controls four $CCZ$ gates. <b>Measurements become Hadamards. Outcomes become records.</b></p>
+  <div data-scene="crs"></div>
+  <div class="rule tex"><span class="lbl">Phase</span><p>$$R(x,y)=\underbrace{y_{A_0}y_{A_1}+y_{B_0}y_{B_1}}_{\text{straight }0\to1}+x\,\underbrace{(y_{A_0}+y_{B_0})(y_{A_1}+y_{B_1})}_{\text{switch }0\to1}+\underbrace{y_{A_1}y_{A_2}+y_{B_1}y_{B_2}}_{\text{straight }1\to2}$$</p></div>
+</section>
+
+<section class="card" data-stale="1" data-src="construction.tex:57" id="s-hdh" data-nav="Step 3 · H–D–H gadget">
+  <div class="kick">Step 3 · §5.2 · Lemma 5.1</div>
+  <h3>The full gadget is Hadamard – diagonal – Hadamard</h3>
+  <p class="ans tex">Two coherent rail swaps with $S^\dagger$ on $B_2$. <b>The whole $T$ correction is one diagonal $D(x,y)$ between two Hadamard layers.</b> Watch the state move and the Paulis pop up.</p>
+  <div data-scene="hdh"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 5.1 · Coherent $T$ correction</span><p>$$U=H_{\rm cols\ 0..3}\;D\;H_{\rm cols\ 1..4},\qquad D=(-1)^{Q(f_X,y)}\,(-i)^{y_{B_2}}$$ $$f_X'=f_X+a_1+a_2,\qquad f_Z'=f_Z+c_1+c_2+a_1f_X$$</p>
+  <ul class="short"><li>$D$ is diagonal of degree at most $d+2$, if the incoming frame has degree $d$.</li><li>The outgoing frame has degree at most $d+1$.</li><li>The dummy ends in a basis state. The phase $e^{-i\pi f_X/4}$ depends only on records.</li><li>Constant depth with fanout.</li></ul></div>
+  <p class="src">The record formulas in the animation are the ones checked by scripts/check_coherent_t_gadget.py.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="construction.tex:155" id="s-stair" data-nav="Step 4 · The staircase">
+  <div class="kick">Step 4 · §5.3</div>
+  <h3>From gadgets to the whole circuit: the staircase</h3>
+  <p class="ans tex">All gates are teleported at once in $V_{\rm tel}$. The correction diagonals run one after the other. <b>Each $D_L$ reads all earlier records, so the degree grows.</b> Click the gates.</p>
+  <div data-scene="stair"></div>
+  <div class="rule tex"><span class="lbl">Form</span><p>$$C_{\rm out}\,(HD_dH)\cdots(HD_2H)(HD_1H)\,V_{\rm tel}\,|\psi\rangle|0\rangle = U|\psi\rangle\otimes|\eta\rangle$$ $\deg D_L\le L+2$. Width grows like $m^{\mathcal O(d)}$.</p></div>
+</section>
+
+<section class="card" data-stale="1" data-src="construction.tex:222" id="s-write" data-nav="Step 5 · Writing a label">
+  <div class="kick">Step 5 · §5.4</div>
+  <h3>A diagonal can write the frame down</h3>
+  <p class="ans tex">The staircase recomputes the frame from raw records. <b>Instead, let each block write its frame label into fresh wires.</b> The next block reads it from there.</p>
+  <div data-scene="write"></div>
+  <div class="rule tex"><span class="lbl">Labels and frames</span><p>Incoming label of block $j$: $v_1=s_1$, $v_j=s_j+M_jf_{j-1}$. Outgoing frame on a qubit with a $T$ gate: $$f_j^X=v_j^X+a_1+a_2,\qquad f_j^Z=v_j^Z+c_1+c_2+a_1v_j^X .$$ $D_j$ writes $v_j$. Block $j+1$ computes $f_j(v_j,r_j)$ itself. Cost: $2n$ targets per block.</p></div>
+</section>
+
+<section class="card" data-stale="1" data-src="construction.tex:341" id="s-blocks" data-nav="Step 6 · Blocks (Lemma 5.2)">
+  <div class="kick">Step 6 · §5.4 · Lemma 5.2</div>
+  <h3>The circuit broken into blocks</h3>
+  <p class="ans tex">With written labels, <b>every block has degree at most $4$ and reads only the block before it</b>. Click $D_j$ to see its gates.</p>
+  <div data-scene="blocks"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 5.2 · Hadamard–diagonal form with frame labels</span>
+  <p>$$C_{\rm out}\;H_{Y_m}D_m\cdots H_{Y_2}D_2\,H_{Y_1}D_1\;C_{\rm in}\,|\psi\rangle|0\rangle = U|\psi\rangle\otimes|\eta\rangle$$</p>
+  <ul class="short">
+    <li><b>Blocks.</b> $m=d+1$: one per $T$ layer, plus one that writes the last frame.</li>
+    <li><b>Adjacent use.</b> $D_j$ acts on $N$, on $Y_{j-1}$ after its Hadamards, and on $Y_j$.</li>
+    <li><b>Degree.</b> Every $D_j$ has degree at most $4$.</li>
+    <li><b>Registers.</b> $|Y_j|\le10\,\tau_j+2n$.</li>
+    <li><b>Terms.</b> $D_j$ has $\mathcal O(\ell(\tau_j+n))$ monomials.</li>
+    <li><b>Width.</b> $\mathcal O(\ell(\tau+nd))\le\mathcal O(n^2d)$ wires.</li>
+    <li><b>Depth.</b> $\mathcal O(d)$.</li>
+    <li><b>Incidence.</b> $a_0\le(2+\ell)^{\mathcal O(1)}$, with $\ell$ the spread of the Clifford parts.</li>
+  </ul></div>
+</section>
+
+<section class="card" data-stale="1" data-src="construction.tex:345" id="s-example" data-nav="Example · Inside one $D_j$">
+  <div class="kick">Example · §5.4 · Figure 11</div>
+  <h3>Inside one diagonal $D_j$</h3>
+  <p class="ans tex">One gadget, one edge, one target. <b>Each monomial of the label is one multi-controlled $Z$.</b> The Clifford between the layers decides which monomials appear.</p>
+  <div data-scene="example"></div>
+  <div class="rule tex"><span class="lbl">The nine monomials</span><p>$$v^X_{j,2}=s+v^X_{j-1,2}+v^X_{j-1,1}+m_1+p_1+v^X_{j-1,1}\,(m_1+m_2+p_1+p_3)$$ The <b>spread</b> $\ell$ is the largest row or column weight of the frame map $M_j$. One CNOT has $\ell=2$. It sets the incidence $a$, not the degree.</p></div>
+</section>
+
+<!-- ======================= SECTION 5 ======================= -->
+<h2 class="chap" id="sec5" data-sec="5" data-nav="§5 · Compressing the chain">Section 5 · Compressing Hadamard–diagonal chains</h2>
+<p class="chaplead tex">Take any chain of bounded-degree diagonals with Hadamards in between. Merge the blocks in pairs. After $\mathcal O(\log m)$ passes a constant number of blocks is left, and all preparations run at the start.</p>
+
+<section class="card" id="c-chain" data-nav="§5.1 The chain" data-src="counting.tex:35">
+  <div class="kick">§5.1 · Definition 5.1 · Figure 11</div>
+  <h3>The object: an adjacent-block Hadamard–diagonal chain</h3>
+  <p class="ans tex">$V=H_{Y_m}D_m\cdots H_{Y_2}D_2\,H_{Y_1}D_1$ on read-only wires $Y_{\rm ro}$ and disjoint registers $Y_1,\dots,Y_m$. The chain has four parameters $(m,k_{\max},L,a)$. <b>Each step of the picture lights up one property of the definition.</b></p>
+  <div data-scene="chain6"></div>
+  <div class="rule tex"><span class="lbl">Definition 5.1 · Adjacent-block Hadamard–diagonal chain</span>
+  <ul class="short">
+    <li><b>(i) Length ($m$).</b> There are $m\ge1$ Hadamard–diagonal blocks $H_{Y_j}D_j$.</li>
+    <li><b>(ii) Bounded gate degree ($k_{\max}$).</b> Every $C_kZ$ gate in every $D_j$ has degree $k\le k_{\max}$.</li>
+    <li><b>(iii) Monomial count ($L$).</b> The diagonals $D_1,\dots,D_m$ contain $L\ge1$ monomials in total.</li>
+    <li><b>(iv) Adjacent registers.</b> Block $j$ acts only on $Y_{j-1}$ after $H_{Y_{j-1}}$, on $Y_j$, and on $Y_{\rm ro}$. Diagonals two or more blocks apart share only $Y_{\rm ro}$.</li>
+    <li><b>(v) Bounded incidence ($a$).</b> Every monomial of $D_j$ shares wires of $Y_{j-1}$ with at most $a$ monomials of $D_{j-1}$, and wires of $Y_j$ with at most $a$ monomials of $D_{j+1}$.</li>
+    <li><b>Additionally.</b> Inputs of block $j$ may carry Pauli byproducts. The records of block $j-1$ sit inside $Y_{j-1}$.</li>
+  </ul>
+  <p>Lemma 4.2 supplies such a chain with $m=d+1$, $k_{\max}=4$, $L_0=\mathcal O(\ell(\tau+n(d+1)))$ and $a_0=\mathcal O(\ell)$. The counts to watch are $L$ and $a$.</p></div>
+  <p class="src tex">Mirrors Figure 11. The values of the last step are the ones stated after Definition 5.1.</p>
+</section>
+
+<section class="card" id="c-invar" data-nav="§5.1 Two invariants" data-src="counting.tex:52">
+  <div class="kick">§5.1 · rewrite invariants (a), (b)</div>
+  <h3>Two invariants that every merge pass keeps</h3>
+  <p class="ans tex">A pass copies a record once for each receiver. A pass puts every new wire on a fresh register $R$. <b>So each copy names one receiver, and each preparation commutes to the start.</b></p>
+  <div data-scene="s5a_invar"></div>
+  <div class="rule tex"><span class="lbl">Invariants</span>
+  <ul class="short">
+    <li><b>(a) Destination-specific copies.</b> One copy per receiving old edge, host, or terminal write. One wire is kept for $C_{\rm out}$ when there is no next-block receiver.</li>
+    <li><b>(b) Fresh resources.</b> Bell wires, work wires, catalysts, copies and label targets of a pass lie in a fresh register $R$, disjoint from all earlier registers.</li>
+  </ul></div>
+  <p class="src tex">Schematic of the two invariants stated after Definition 5.1. The paper has no figure for them.</p>
+</section>
+
+<section class="card" id="c-merge1" data-nav="§5.2 Steps 1–3, one small pair" data-src="counting.tex:66">
+  <div class="kick">§5.2 · Steps 1–3 · companion example</div>
+  <h3>Merging two diagonals: Steps 1 to 3 on one small pair</h3>
+  <p class="ans tex">The whole one-wire merge on five wires. Hop over the Hadamard. The hop leaves an error. <b>The error acts on one wire behind the Hadamard, so it pops out as a Toffoli and moves into the preparation.</b> The next cards do each step on registers, as the paper's figures do.</p>
+  <div data-scene="merge1"></div>
+  <div class="rule tex"><span class="lbl">The example</span><p>$$D_1=(-1)^{y^{(0)}y^{(1)}},\quad D_2=(-1)^{y^{(1)}y^{(2)}_1y^{(2)}_2},\quad \Phi=y^{(2)}_1y^{(2)}_2,\quad Q_0=y^{(1)}w+w\,y^{(2)}_1y^{(2)}_2,\quad \tilde g_1=y^{(0)}\bigl(y^{(1)}+y^{(2)}_1y^{(2)}_2\bigr)$$</p>
+  <p>Two simplifications hold in §5.2. The read-only register $Y_{\rm ro}$ is dropped. Every gate of $D_2$ touches at most one wire of $Y_1$.</p></div>
+  <p class="src tex">Companion example, not a figure of the paper. It is checked by scripts/check_web_merge_example.py, where the wires are called $v,y,w,u_1,u_2$.</p>
+</section>
+
+<section class="card" id="c-step1" data-nav="§5.2 Step 1 · The hop" data-src="counting.tex:80">
+  <div class="kick">§5.2 · Step 1</div>
+  <h3>Step 1: the teleportation hop</h3>
+  <p class="ans tex">Replace each Hadamard of $H_{Y_1}$ by a fresh hop wire, a $CZ$ and an $X$ measurement. <b>$D_1$, the hop edges and $D_2$ become one diagonal.</b> The price is the Pauli $X^r$ on the hop register $W_1$.</p>
+  <div data-scene="s5a_step1"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$D \;:=\; D_1(y^{(0)},y^{(1)})\,(-1)^{y^{(1)}\cdot w}\,D_2(w),\qquad \text{output on }W_1:\; X^{r}\,D_2(w+r)\,H\,D_1|\psi\rangle$$</p></div>
+  <p class="src tex">Mirrors the figure of Step 1 in §5.2. The hop is checked by scripts/check_merge_hop_toffoli.py.</p>
+</section>
+
+<section class="card" id="c-shift" data-nav="§5.2 Step 1 · The shift" data-src="counting.tex:88">
+  <div class="kick">§5.2 · Step 1 · the price of the hop</div>
+  <h3>The hop shifts the inputs of $D_2$</h3>
+  <p class="ans tex">$X^r$ sits before $D_2$. Commuting $D_2$ past it shifts $w$ to $w+r$. <b>With one hop wire per gate, the error phase is linear in $r$.</b> Flip $r$ to see it vanish.</p>
+  <div data-scene="s5a_shift"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$D_2(w)\,X^{r}\,H\,D_1|\psi\rangle = X^{r}\,D_2(w+r)\,H\,D_1|\psi\rangle,\qquad D_2(w+r)=(-1)^{r\cdot\Phi(y^{(2)})}\,D_2(w)$$</p>
+  <p>$w\cdot\Phi(y^{(2)})=\sum_i w_i\,\Phi_i(y^{(2)})$ collects all terms of $D_2$ that touch $W_1$. Each $\Phi_i$ has degree at most $k_{\max}-1$.</p></div>
+  <p class="src tex">Identities of §5.2, Step 1, on the gate $D_2=(-1)^{w\,y^{(2)}_1y^{(2)}_2}$ of the companion example (scripts/check_web_merge_example.py).</p>
+</section>
+
+<section class="card" id="c-step2" data-nav="§5.2 Step 2 · Pop-out" data-src="counting.tex:101">
+  <div class="kick">§5.2 · Step 2</div>
+  <h3>Step 2: the multi-controlled $X$ pops out</h3>
+  <p class="ans tex">The error is a $Z$ on one wire of $Y_1$, after its Hadamard. <b>$ZH=HX$ turns it into an $X$ before the Hadamard.</b> All these gates together are the basis permutation $U_F$.</p>
+  <div data-scene="s5a_step2"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$\Bigl(\prod_i C_{\Phi_i(y^{(2)})}Z_{y_i^{(1)}}\Bigr)\,H_{Y_1} = H_{Y_1}\,U_F,\qquad U_F|y^{(1)},y^{(2)}\rangle=|y^{(1)}+\Phi(y^{(2)}),\,y^{(2)}\rangle$$</p>
+  <p>This needs each factor to act on only one wire of $Y_1$. Corollary 2.12 runs $U_F$ in constant depth with fanout for bounded $k_{\max}$.</p></div>
+  <p class="src tex">Mirrors the figure of Step 2 in §5.2. Checked by scripts/check_merge_popout.py.</p>
+</section>
+
+<section class="card" id="c-step3" data-nav="§5.2 Step 3 · $U_F$ moves back" data-src="counting.tex:123">
+  <div class="kick">§5.2 · Step 3</div>
+  <h3>Step 3: commuting $U_F$ back changes the diagonal</h3>
+  <p class="ans tex">A basis permutation passes a diagonal by substitution. Split the diagonal first. <b>Only the factor that reads $Y_0$ is substituted. The rest becomes preparation.</b></p>
+  <div data-scene="s5a_step3"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$U_F\,(-1)^{g_1}\,(-1)^{Q_0} = (-1)^{\tilde g_1}\;\underbrace{U_F\,(-1)^{Q_0}}_{\text{preparation}},\qquad \tilde g_1=\sum_\mu \mu(y^{(0)})\,\tilde q_\mu(y^{(1)},y^{(2)}),\quad \tilde q_\mu=q_\mu\circ F$$</p>
+  <p>$Q_0$: hop edges, all of $D_2$, and the terms of $D_1$ that do not read $Y_0$. $g_1=\sum_\mu\mu(y^{(0)})\,q_\mu(y^{(1)})$: the terms of $D_1$ that read $Y_0$.</p></div>
+  <p class="src tex">Mirrors the figure of Step 3 in §5.2. The paper's diagram omits $Y_0$; the card draws it. Checked by scripts/check_merge_popout.py.</p>
+</section>
+
+<section class="card" id="c-degree" data-nav="§5.2 Degree analysis" data-src="counting.tex:154">
+  <div class="kick">§5.2 · Degree analysis</div>
+  <h3>Degree analysis: only the substitution raises the degree</h3>
+  <p class="ans tex">The hop and the pop-out keep the degree. The substitution multiplies $\deg q_\mu$ by $\deg\Phi$. <b>With catalysts both are at most $2$, so $\deg\tilde q\le4$ on every pass.</b> Change the two degrees and watch the top term.</p>
+  <div data-scene="s5a_degree"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$\text{hop: }\max(\deg D_1,\deg D_2,2),\qquad \text{pop-out: no change},\qquad \text{substitution: }\deg\tilde q_\mu\le\deg q_\mu\cdot\max\{1,\deg\Phi\}$$</p></div>
+  <p class="src tex">Schematic of the degree analysis of §5.2. It draws one top-degree term, with $\deg\mu=1$ and disjoint variables in the $\Phi_i$.</p>
+</section>
+
+<section class="card" id="c-lem52" data-nav="§5.2 Lemma 5.2 · One-wire merge" data-src="counting.tex:166">
+  <div class="kick">§5.2 · Lemma 5.2</div>
+  <h3>Lemma 5.2: the one-wire diagonal merge as one identity</h3>
+  <p class="ans tex">Steps 1 to 3 in one statement. <b>A fixed preparation, one combined diagonal, the Hadamards, and a CNOT layer equal the two blocks.</b> The output of $Y_1$ sits on the hop register $W_1$.</p>
+  <div data-scene="s5a_lemma52"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 5.2 · One-wire diagonal merge</span>
+  <p>Let $H_{Y_2}D_2H_{Y_1}D_1$ be two consecutive blocks of a chain with parameters $(m,k_{\max},L,a)$. $D_1$ and $D_2$ have $L_1$ and $L_2$ monomials and act on $(Y_0,Y_1)$ and $(Y_1,Y_2)$. Every gate in $D_2$ touches at most one wire of $Y_1$. Take a fresh hop register $W_1$ of $|Y_1|$ qubits. Then there are $U_{\rm prep}$ on $(Y_1,W_1,Y_2)$ and $D_{\rm combined}$ on $(Y_0,Y_1,Y_2)$ such that, for every state $|\psi\rangle$ on $(Y_0,Y_1,Y_2)$,</p>
+  <p>$$\mathrm{CNOT}_{Y_1\to W_1}\,H_{Y_2}H_{Y_1}\,D_{\rm combined}\,U_{\rm prep}\,|\psi\rangle|0\rangle_{W_1} \;=\; |{+}\rangle_{Y_1}\otimes\bigl(H_{Y_2}D_2H_{Y_1}D_1|\psi\rangle\bigr)_{Y_1\to W_1}$$ $$k'_{\max}\le k_{\max}^2,\qquad L_{D_{\rm combined}}\le L_1(1+a)^{k_{\max}-1},\qquad a'\le a\,(1+a)^{k_{\max}-1}$$</p>
+  <p>For bounded $k_{\max}$, $U_{\rm prep}$ runs in constant depth with fanout. The proof takes $U_{\rm prep}=U_F\,(-1)^{Q_0}\,H_{W_1}$ and $D_{\rm combined}=(-1)^{\tilde g_1}$.</p></div>
+  <p class="src tex">The identity is checked by scripts/check_one_wire_merge_identity.py on random instances. The picture shows registers, not single wires.</p>
+</section>
+
+<section class="card" id="c-lem52par" data-nav="§5.2 Lemma 5.2 · Bounds" data-src="counting.tex:194">
+  <div class="kick">§5.2 · Lemma 5.2 · proof of the parameter bounds</div>
+  <h3>Where the bounds of Lemma 5.2 come from</h3>
+  <p class="ans tex">Take one monomial $M$ of $D_1$ with $j$ wires in $Y_1$. $U_F$ replaces each of them by $y_i^{(1)}+\Phi_i$. <b>One choice per wire gives the degree, the monomial count and the incidence.</b> Change $k_{\max}$, $a$ and $j$.</p>
+  <div data-scene="s5a_bounds"></div>
+  <div class="rule tex"><span class="lbl">Count</span><p>$$k'_{\max}\le(k_{\max}-j)+j(k_{\max}-1)\le(k_{\max}-1)^2+1\le k_{\max}^2,\qquad M\mapsto\text{at most }(1+a)^{k_{\max}-1}\text{ monomials}$$</p>
+  <p>The paper calls these bounds deliberately loose. The catalyst construction gives sharper control.</p></div>
+  <p class="src tex">Counting argument of the proof of Lemma 5.2. The numbers are computed from the three controls; the degree inequality is checked by scripts/check_web_popout.py.</p>
+</section>
+
+<section class="card" id="c-stuck" data-nav="§5.2 Why it is not enough" data-src="counting.tex:206">
+  <div class="kick">§5.2 · Why the one-wire merge is not yet enough</div>
+  <h3>Why the one-wire merge is not yet enough</h3>
+  <p class="ans tex">A gate on two hopped wires leaves an error with <b>two</b> records. It acts on two wires behind $H_{Y_1}$ and cannot pop out. Second, the substitution can square the degree at every pass.</p>
+  <div data-scene="stuck"></div>
+  <div class="rule tex"><span class="lbl">Expansion</span><p>$$(w_1{+}r_1)(w_2{+}r_2)\,y_1^{(2)}y_2^{(2)} = w_1w_2\,y_1^{(2)}y_2^{(2)}+r_1\,w_2\,y_1^{(2)}y_2^{(2)}+r_2\,w_1\,y_1^{(2)}y_2^{(2)}+r_1r_2\,y_1^{(2)}y_2^{(2)}$$</p></div>
+  <p class="src tex">The expansion is the one of §5.2. It is checked by scripts/check_web_merge_example.py and scripts/check_merge_hop_toffoli.py.</p>
+</section>
+
+<section class="card" id="c-three" data-nav="§5.3 Three problems" data-src="counting.tex:218">
+  <div class="kick">§5.3 · three problems, two stages</div>
+  <h3>The general catalytic merge: three problems to solve</h3>
+  <p class="ans tex">Now a gate of $D_2$ may touch several wires of $Y_1$, and $D_1$ may read $Y_{\rm ro}$ and incoming labels. The merge keeps the same three steps. <b>The catalyst of Lemma 3.4 makes Steps 2 and 3 work in general.</b></p>
+  <div data-scene="s5a_three"></div>
+  <div class="rule tex"><span class="lbl">Plan</span>
+  <ul class="short">
+    <li><b>1 · Multi-wire gates.</b> Parities shift linearly: $p_S(w\oplus r)=p_S(w)\oplus h_S(r)$.</li>
+    <li><b>2 · Degree growth.</b> With catalysts $q$ and $\Phi$ are quadratic. The merged diagonal has degree at most $10$ on every pass.</li>
+    <li><b>3 · Corrections from $D_1$.</b> $H_{Y_1}$ turns the $Z$ byproducts of $D_1$ into $X$ flips ($HZ=XH$). A second, inner catalyst splits the products they cause.</li>
+  </ul>
+  <p>Stage 1 (§5.3, Lemma 5.5) solves problem 1. §5.4 supplies the inputs by Bell teleportation. Stage 2 (§5.5, Lemma 5.7) solves problems 2 and 3.</p></div>
+  <p class="src tex">Schematic of the list at the start of §5.3. The bars use $k_{\max}=3$ and the bound $k'_{\max}\le k_{\max}^2$ of Lemma 5.2.</p>
+</section>
+
+<section class="card" id="c-parity" data-nav="§5.3 Stage 1 · Parities" data-src="counting.tex:239">
+  <div class="kick">§5.3 · Stage 1 · splitting every gate of $D_2$</div>
+  <h3>Stage 1: a catalyst piece reads a parity, and a parity shifts linearly</h3>
+  <p class="ans tex">Give every monomial gate of $D_2$ its own private catalyst. Each piece is controlled by a parity of some inputs. <b>Under the hop flip a parity changes by the record parity $h_S(r)$, and by nothing else.</b> Flip the bits and check every row.</p>
+  <div data-scene="s5a_parity"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$p_S(w\oplus r,\,y^{(2)}) \;=\; p_S(w,y^{(2)})\oplus h_S(r),\qquad h_S(r)=\bigoplus_{i\in S\cap W_1}r_i$$</p>
+  <p>A $C_kZ$ becomes $2^k-1$ commuting blocks $V_S=(BA_S)^{p_S}$ on disjoint one-hot $\mathbb Z_{2^k}$ registers $\kappa_S$. $A_S\in\{A_+,A_-\}$ follows the sign $(-1)^{|S|-1}$.</p></div>
+  <p class="src tex">Identity of §5.3, Stage 1. All rows are computed from the five bits. Checked for all bits by scripts/check_web_popout.py.</p>
+</section>
+
+<section class="card" id="c-split" data-nav="§5.3 Stage 1 · Split one piece" data-src="counting.tex:249">
+  <div class="kick">§5.3 · Stage 1 · one catalyst piece across the hop</div>
+  <h3>Stage 1: one piece becomes three gates, and two of them disappear</h3>
+  <p class="ans tex">The control of a piece is $p_S\oplus h_S$. Since $A_S^2=I$ the block factors into three gates. <b>The first runs in the preparation. The Bell readout absorbs the last. Only $A_S^{h_S}$ remains.</b></p>
+  <div data-scene="split"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$(BA_S)^{p_S\oplus h_S}=B^{p_S\oplus h_S}\,A_S^{h_S}\,A_S^{p_S},\qquad \langle\gamma'|B^{p_S\oplus h_S}=(-1)^{m_S(p_S\oplus h_S)}\langle\gamma'|$$</p>
+  <p>The readout is Lemma 3.5 with control bit $p_S\oplus h_S$. It leaves $Z^{m_S}$ on the wires of $S$ in $W_1$ and $Y_2$, and the branch sign $(-1)^{m_Sh_S(r)}$.</p></div>
+  <p class="src tex">Mirrors the figure of Stage 1 in §5.3. Lemma 3.5 is checked by scripts/check_catalyst_bell_readout.py.</p>
+</section>
+
+<section class="card" id="c-swbell" data-nav="§5.3 Switching the readout" data-src="counting.tex:264">
+  <div class="kick">§5.3 · Switching the Bell readout</div>
+  <h3>A swap before a Bell measurement only changes the pairs</h3>
+  <p class="ans tex">The layer $A_S^{h_S}$ is not applied as a gate. Swapping wires just before a Bell measurement along $B$ is a Bell measurement along $A_S^{h_S}BA_S^{h_S}$. <b>The record $h_S$ only selects which pairs are measured.</b></p>
+  <div data-scene="s5a_swbell"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$\langle\gamma'|\,A_+ = \langle\gamma|:\qquad B=\{(0,1),(2,3)\},\quad A_+BA_+=\{(0,3),(2,1)\}\quad\text{on }\mathbb Z_4,\; A_+:e_1\leftrightarrow e_3$$</p></div>
+  <p class="src tex">Mirrors the figure of “Switching the Bell readout” in §5.3. The pairing is checked by scripts/check_web_popout.py.</p>
+</section>
+
+<section class="card" id="c-switched" data-nav="§5.3 Lemma 5.3 Switched readout" data-src="counting.tex:274">
+  <div class="kick">§5.3 · Lemma 5.3 · Figure 12</div>
+  <h3>Lemma 5.3: the switch is four $CCZ$ gates with one control on the record</h3>
+  <p class="ans tex">Write the Bell readout as a $CZ$ layer boxed in by Hadamards. The fixed part joins the preparation. <b>The swap layer $A_S^{h_S}$ becomes $CCZ$ gates on $B\,\triangle\,A_SBA_S$, each with a single control on $h_S$.</b></p>
+  <div data-scene="switched"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 5.3 · Switched Bell readout</span>
+  <p>Let $\kappa_S$ carry a perfect matching $B$ pairing every even wire with an odd wire, and a swap layer $A$ preserving wire parity, with $A^2=B^2=I$. Write $R_B=H_{\kappa_S}(-1)^{q_0}H_{\rm odd}$ with $q_0(z)=\sum_{(u,v)\in B}z_uz_v$, and $\Delta q(z)=\sum_{(u,v)\in B\triangle ABA}z_uz_v$. Then for all $p,h\in\{0,1\}$ and every raw Bell outcome $\beta'_{\kappa_S}$, with $\beta_{\kappa_S}:=A^h\beta'_{\kappa_S}$,</p>
+  <p>$$\langle\beta'_{\kappa_S}|\,R_B\,(BA)^{p\oplus h} = (-1)^{m_S(p\oplus h)}\;\langle\beta_{\kappa_S}|\,H_{\kappa_S}\,\underbrace{(-1)^{h\,\Delta q}}_{\text{switch}}\,\underbrace{(-1)^{q_0}\,H_{\rm odd}\,A^{p}}_{\text{preparation}},\qquad m_S=q_0(\beta'_{\kappa_S})=q_0(\beta_{\kappa_S})+h\,\Delta q(\beta_{\kappa_S})\pmod 2$$</p>
+  <p>When $h$ is linear in earlier records, $m_S$ has degree at most $3$ in those records and $\beta_{\kappa_S}$.</p></div>
+  <p class="src tex">Mirrors Figure 12. The lemma is checked by scripts/check_switched_readout_cz.py for $\mathbb Z_4$ and $\mathbb Z_8$. The numbers in the last step are computed from $h_S$ and $\beta$.</p>
+</section>
+
+<section class="card" id="c-popsw" data-nav="§5.3 Popping out the switch" data-src="counting.tex:312">
+  <div class="kick">§5.3 · Popping out the switched readout via $ZH=HX$</div>
+  <h3>Popping out the switched readout</h3>
+  <p class="ans tex">$h_S$ is linear in the hop records. So the switch splits into gates with one record control each. <b>Each acts on one wire behind $H_{Y_1}$, so $ZH=HX$ applies again and the switch joins $U_F$.</b></p>
+  <div data-scene="popsw"></div>
+  <div class="rule tex"><span class="lbl">Rule</span><p>$$(-1)^{h_S\Delta q_S}=\prod_{i\in S\cap W_1}(-1)^{r_i\,\Delta q_S},\qquad \Phi_i(z)=\sum_{S\ni i}\Delta q_S(z_S),\qquad D_1\mapsto(-1)^{f_1(y^{(0)},\,y_{\rm ro},\,y^{(1)}+\Phi(z))}$$</p>
+  <p>$z$ is the bitstring on all catalyst wires of $D_2$. $\deg\Delta q_S\le2$ for every gate degree $k_2$. Each $\Phi_i$ has at most $a\cdot4^{k_2}$ quadratic monomials when wire $i$ appears in $D_1$.</p></div>
+  <p class="src tex">Mirrors the figure of this paragraph in §5.3, with $D_1$ added. Schematic for one wire $y_i^{(1)}$ and one catalyst register.</p>
+</section>
+
+<section class="card" id="c-popout" data-nav="§5.3 Lemma 5.4 · Pop-out" data-src="counting.tex:325">
+  <div class="kick">§5.3 · Lemma 5.4</div>
+  <h3>Lemma 5.4: the catalytic pop-out, for inputs of three kinds</h3>
+  <p class="ans tex">Split, switch, pop out: the three moves stated once. A monomial has prepared inputs, record inputs and label inputs. <b>Prepared parts go to $U_{\rm prep}$, record parts go to $U_F$, label parts stay in the merged diagonal.</b> Flip $\ell_2$ and $v_3$ to switch a part on or off.</p>
+  <div data-scene="s5a_popout"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 5.4 · Catalytic pop-out</span>
+  <p>Let $(-1)^{x_1\cdots x_k}$ be a monomial gate whose inputs are of three kinds. <em>Prepared:</em> $x_i=z_i$, a computational-basis wire available in the preparation. <em>Record:</em> $x_i=z_i\oplus\ell_i$, with $\ell_i$ read out after its own Hadamard. <em>Label:</em> $x_i=z_i\oplus v_i$, with $v_i$ a fixed label bit that no Hadamard touches. Replace the gate by its catalyst (Lemma 3.4), consumed by Bell readouts. The block for $S$ is controlled by $p_S(z)\oplus h_S(\ell)\oplus g_S(v)$, and:</p>
+  <ul class="short">
+    <li><b>(a) Preparation.</b> $A_S^{p_S}$, $H_{\rm odd}$ and $(-1)^{q_{0,S}}$ act only on prepared and fresh catalyst wires and join $U_{\rm prep}$.</li>
+    <li><b>(b) Records.</b> Each record $\ell_i$ in $S$ controls $CCZ$ gates on the edges of $B\triangle A_SBA_S$. $ZH=HX$ moves each before its Hadamard as a controlled-$X$ conditioned on $\Delta q_S(z_S)$. It joins $U_F$.</li>
+    <li><b>(c) Labels.</b> Each label $v_i$ in $S$ gives the phase $(-1)^{v_i\,\Delta q_S(z_S)}$. It stays in the merged diagonal. This requires that $U_F$ does not modify any wire of $\kappa_S$.</li>
+    <li><b>(d) Byproducts.</b> The readout applies $Z^{m_S}$ to every prepared wire $z_i$, $i\in S$, with $m_S=q_{0,S}(\beta_{\kappa_S})+(h_S\oplus g_S)\,\Delta q_S(\beta_{\kappa_S})$ of degree at most $3$. The branch sign is $(-1)^{(q_{0,S}(\beta_{\kappa_S})+\Delta q_S(\beta_{\kappa_S}))\,(h_S(\ell)\oplus g_S(v))}$.</li>
+    <li><b>(e) Cost.</b> $(2^k-1)\,2^k$ fresh wires, and at most $2^{2k-1}$ quadratic edge monomials added to $U_F$ per record.</li>
+  </ul>
+  <p>In Stage 1 the inputs of a gate of $D_2$ are records $w_i\oplus r_i$ and prepared wires $y^{(2)}$. There are no labels.</p></div>
+  <p class="src tex">Schematic of Lemma 5.4 for $k=3$ and the piece $S=\{1,2,3\}$ on a $\mathbb Z_8$ register. The paper has no figure for this lemma. $m_S$, the sign and the costs are checked by scripts/check_web_popout.py; the switch itself by scripts/check_switched_readout_cz.py.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:381" id="c-onepass" data-nav="6.3 One-pass merge (Lemma 6.4)">
+  <div class="kick">§6.3 · Lemma 6.4 · the whole of Stage 1</div>
+  <h3>The one-pass catalytic merge</h3>
+  <p class="ans tex">Before: $D_2H_YD_1$. After: <b>preparation, one diagonal, readout</b>. Every box opens.</p>
+  <div data-scene="onepass"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 6.4 · One-pass catalytic merge</span><p>$$U_{\rm prep}\;\longrightarrow\;D'\;\longrightarrow\;H_{Y,\kappa}\;\longrightarrow\;C_{\rm correct},\qquad P_{r,\beta}=X_W^{\,r}\,Z_W^{\,z^{(W)}}\,Z_u^{\,z^{(u)}}$$</p></div>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:437" id="c-bypro" data-nav="6.3 Where the byproducts sit">
+  <div class="kick">§6.3 · the Paulis</div>
+  <h3>Where the byproducts sit</h3>
+  <p class="ans tex">Two Paulis wait for the end. <b>One must be tracked: it flips the inputs of the next block.</b></p>
+  <div data-scene="bypro"></div>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:472" id="c-collide" data-nav="6.4 Colliding preparations, step by step">
+  <div class="kick">§6.4 · Lemma 6.7 · Figure 17 · gate by gate</div>
+  <h3>Colliding preparations, and the gadget that separates them</h3>
+  <p class="ans tex">$U_F$ of one pass reads a wire. $U_{F'}$ of the next pass writes it. <b>The gadget gives the next pass a prepared stand-in, so it never puts a gate on that wire.</b></p>
+  <div data-scene="collide"></div>
+  <p class="src tex">The example ($s=2$, $t=1$) and the two-gate collision are checked by scripts/check_web_port_gadget.py.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:485" id="c-port" data-nav="6.4 Shared Bell port">
+  <div class="kick">§6.4 · Lemma 6.7 · Figure 17</div>
+  <h3>Repeating the merge: one Bell port per wire</h3>
+  <p class="ans tex">A second pass must not act on wires the first pass still uses. <b>So each live wire meets a pass through one Bell measurement only.</b></p>
+  <div data-scene="port"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 6.7 · Shared Bell port</span><p>$$|\Omega\rangle=\tfrac12\sum_{a,b}(-1)^{ab}\,|a\rangle_n|b\rangle_w|a\rangle^{\otimes s}|b\rangle^{\otimes t},\qquad \langle\Phi_{\alpha\beta}|_{x,n}\,|\psi\rangle_x|\Omega\rangle=\frac{(-1)^{\alpha\beta}}2\Bigl(X_w^\beta Z_w^\alpha\otimes(X^\alpha)^{\otimes s}\otimes(X^\beta)^{\otimes t}\Bigr)V|\psi\rangle$$</p></div>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:526" id="c-stage2" data-nav="6.3 Stage 2 · Inner catalyst">
+  <div class="kick">§6.3 · Stage 2 · Lemma 6.5 · Figure 15</div>
+  <h3>Stage 2: when a Bell correction controls the next block</h3>
+  <p class="ans tex">Splitting $D_1$ too leaves a correction that is known too late. It makes the switch gates grow. <b>A second, inner catalyst splits them again.</b></p>
+  <div data-scene="stage2"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 6.5 · Catalytic switch correction</span><p>An inner catalyst implements $(-1)^{b\,z_uz_v}$ exactly, $b=\ell_1\cdots\ell_t$, $t\le3$. It costs $(2^k-1)2^k\le992$ fresh wires with $k=t+2$. It adds at most $t\cdot2^{2k-1}\le1536$ quadratic terms to $\Phi$. Its byproduct is $c\,Z_{z_u}^{\delta_u}Z_{z_v}^{\delta_v}$ with $\deg\delta\le3$.</p></div>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:540" id="c-stage2g" data-nav="6.3 Stage 2, gate by gate">
+  <div class="kick">§6.3 · Stage 2 · Lemma 6.5 · Figure 15 · gate by gate</div>
+  <h3>Stage 2, gate by gate</h3>
+  <p class="ans tex">Follow the correction of the $D_1$ catalyst. <b>$CCZ$ next to $D_1$, $CCX$ behind the barrier, bigger gates at $D_2$, an inner catalyst, and a $CCX$ that moves back to the front.</b></p>
+  <div data-scene="stage2g"></div>
+  <p class="src tex">Schematic of Lemma 6.5 and Figure 15, for one edge and one label. The gate identities are checked by scripts/check_web_stage2_gates.py. Lemma 6.3 and the inner catalyst are checked by scripts/check_switched_readout_cz.py and scripts/check_direct_inner_catalyst.py.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:657" id="c-twoprep" data-nav="6.5 Two preparations side by side">
+  <div class="kick">§6.4–6.5 · Lemmas 6.7, 6.10 · schematic</div>
+  <h3>The next preparation sits next to this one</h3>
+  <p class="ans tex">Two passes, two fresh registers. <b>Own records pop out inside their own register. Bell outcomes stay as controls of the diagonal.</b> So $P$ and $P'$ never share a wire.</p>
+  <div data-scene="twoprep"></div>
+  <p class="src tex">Schematic of Lemmas 6.7 and 6.10; several passes are not simulated end to end. The label rule for two chained ports ($s=t=1$) is checked by scripts/check_web_two_ports.py.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:660" id="c-twomerge" data-nav="6.5 Two merges, explicit">
+  <div class="kick">§6.4–6.5 · worked example · fully simulated</div>
+  <h3>Two merges on a small chain, gate by gate</h3>
+  <p class="ans tex">A chain with three diagonals and two Hadamards. Two merges turn it into <b>two preparations at time $0$, four Bell measurements, one diagonal</b>. Every gate in the picture is simulated.</p>
+  <div data-scene="twomerge"></div>
+  <div class="rule lemma tex"><span class="lbl">The one diagonal that is left</span><p>$$D''=(-1)^{\,x_1x_2\,(c_1+u+\alpha_1)\;+\;\beta_1\,(u+a_2)\;+\;a_2w_1\;+\;x_1x_2\,(u+a_2)\;+\;(\beta_2+b_2)(v_3+a_3)\;+\;a_3w_2\;+\;x_1\,(v_3+a_3)},\qquad u=c_2+v_3+\alpha_2$$</p>
+  <p>$u$ stands for the old wire $v_2$. The outputs sit on $w_1$, $w_2$, $v_3$ with the Paulis $X^{\beta_1+e_1}Z^{\alpha_1}$, $X^{\beta_2+b_2+e_2}Z^{a_2+\alpha_2}$, $X^{a_3}Z^{b_3}$.</p></div>
+  <p class="src tex">Checked by scripts/check_two_merges_explicit.py: all 32 basis inputs, all $1024$ transcripts, and one dropped label term as a negative control. The toy has no catalysts: the junction terms are $CZ$ gates, so $U_F$ is a CNOT. The catalyst pieces are checked per pair by the scripts named above.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:662" id="c-twomergecat" data-nav="6.5 Two merges with a catalyst">
+  <div class="kick">§6.3–6.5 · worked example with one catalyst · simulated</div>
+  <h3>The same two merges, with one catalyst</h3>
+  <p class="ans tex">One gate of $D_2$ now runs on a catalyst. <b>Its corrections go to three places: into $U_F$, into the diagonal, and into Paulis at the end.</b> One of them crosses to merge 2 as a label.</p>
+  <div data-scene="twomergecat"></div>
+  <div class="rule lemma tex"><span class="lbl">The three corrections of the catalyst</span>
+  <ul class="short">
+    <li><b>Own record $e_1$.</b> Pops out into $U_F:\ c_1\mathrel{+}=\Delta q(z_1)+\Delta q(z_{12})$, with $\Delta q(z)=(z_0+z_2)(z_1+z_3)$.</li>
+    <li><b>Labels $\beta_1$, $a_2$.</b> Stay in the diagonal as $(-1)^{\beta_1(\Delta q(z_1)+\Delta q(z_{12}))+a_2(\Delta q(z_2)+\Delta q(z_{12}))}$.</li>
+    <li><b>Readout bits $m_S=q_0(b_S)+h_S\,\Delta q(b_S)$.</b> With $h_1=\beta_1+e_1$, $h_2=a_2$, $h_{12}=\beta_1+e_1+a_2$. Paulis: $Z^{m_1+m_{12}}$ on $w_1$, $X^{z_u}$ on $w_2$, $Z^{z_u}$ on $v_3$, with $z_u=m_2+m_{12}$.</li>
+  </ul></div>
+  <p class="src tex">Checked by scripts/check_two_merges_catalyst.py: 60 sampled transcripts, two random inputs, three negative controls. The frame bits $m_S$ are quadratic in the records; the script applies their Paulis per transcript, where the paper uses a final write-only block. The port form of the catalyst merge is my reading of §6.3 and §6.4.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:704" id="c-twoblock" data-nav="6.3 General merge (Lemma 6.6)">
+  <div class="kick">§6.3 · Lemma 6.6 · Figure 16</div>
+  <h3>The general catalytic merge, end to end</h3>
+  <p class="ans tex">Both stages in one circuit. <b>Three stages of fixed preparation, one merged diagonal of degree at most $10$, one readout.</b> Every gate opens.</p>
+  <div data-scene="twoblock"></div>
+  <div class="rule lemma tex"><span class="lbl">Lemma 6.6 · General catalytic merge</span>
+  <ul class="short">
+    <li><b>Degree.</b> $q$ and $\Phi$ are quadratic, so $\deg(q\circ F)\le4$. Outer singlet controls have degree at most $6$. The merged diagonal has degree at most $6+4=10$, on every pass.</li>
+    <li><b>Frame labels.</b> The outgoing frame has degree at most $6$. The junction sign $(-1)^{v_j\cdot(G_j+t_j)}$ puts $v_j=s_j+M_jf_{j-1}$ into the merged diagonal.</li>
+    <li><b>Cost.</b> At most $4^k$ outer catalyst wires per degree-$k$ monomial. At most $992$ inner catalyst wires per predicate and switch edge.</li>
+    <li>All six conventions of Definition 6.1 are restored.</li>
+  </ul></div>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:825" id="c-whytree" data-nav="6.5 Counting: where the dots come from">
+  <div class="kick">Putting the full merge gadget together · How we count the parameters · the circuit behind the tree</div>
+  <h3>Where the dots and their names come from</h3>
+  <p class="ans tex">A dot is one $C_kZ$ gate of the old chain. A line is a wire that two gates share. <b>A gate gets a name when a correction of the merge travels along such a wire.</b> That gives $X$, then $Y,Y'$, then $R$, then $C,C'$.</p>
+  <div data-scene="whytree"></div>
+  <div class="rule lemma tex"><span class="lbl">The six names</span>
+  <ul class="short">
+    <li><b>$X$</b>: a gate of this pair's $D_1$. Its catalyst gives the kernel edge $z_az_b$.</li>
+    <li><b>$Y$, $Y'$</b>: gates of $D_2$ on a wire of $X$. Their repair pops out as $U_F$ and writes into the catalyst of $X$: $z\mapsto z+\Phi$.</li>
+    <li><b>$R$</b>: a gate of the previous $D_2$ on a wire of $X$. Its readout Pauli flips an input of $X$: the label $\beta_u\beta_v$.</li>
+    <li><b>$C$, $C'$</b>: gates of the previous $D_1$ on a wire of $R$. Their readout Paulis flip the control of $R$; the inner catalyst turns that into the shifts $\delta_u,\delta_v$.</li>
+  </ul></div>
+  <p class="src tex">Schematic of steps (a)–(d) of "Adding an inner catalyst" and of "The frame between pairs", for one gate per role. The gate identities behind the arrows are checked by scripts/check_web_stage2_gates.py and scripts/check_web_port_gadget.py. The full merge is not simulated here.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:828" id="c-grow" data-nav="6.5 Counting: how L grows">
+  <div class="kick">Putting the full merge gadget together · How we count the parameters · the count as growth</div>
+  <h3>How the number of monomials grows in one merge</h3>
+  <p class="ans tex">Follow one old gate $X$ through the merge. <b>Its outer catalyst gives a factor $K$. The substitution by $U_F$ gives $a^2$. The frame label gives $a^3$.</b> Each factor of $a$ is a sum that is multiplied out.</p>
+  <div data-scene="grow"></div>
+  <div class="rule lemma tex"><span class="lbl">The ledger of one gate $X$</span>
+  <ul class="short">
+    <li><b>Outer catalyst $\kappa_1(X)$.</b> $X$ becomes label switches $v\cdot z_az_b$. Factor $K$.</li>
+    <li><b>$U_F$.</b> $z_a\mapsto z_a+\sum_Y\Phi_a^{Y}$, one summand on each $\kappa_{\rm in}(X,Y)$. Two factors: $(1+Ka)^2\le Ka^2$.</li>
+    <li><b>Frame label.</b> $v$ sums over the gates $R$, and each record of $\kappa_2(R)$ is shifted by $\sum_C\delta^{C}$ on $\kappa_{\rm in}(C,R)$: $a\,(1+Ka)^2\le Ka^3$.</li>
+  </ul>
+  <p>$$L'\le L\cdot K\cdot Ka^2\cdot Ka^3=K\,L\,a^5$$</p></div>
+  <p class="src tex">The picture uses $a=2$ and leaves out the constant $K$. The numbers $9$, $18$, $162$ are checked by scripts/check_web_counting_trees.py. That the merge produces exactly these sums is the argument of the paper (steps (a)–(d) and "The frame between pairs").</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:850" id="c-growa" data-nav="6.5 Counting: how a grows">
+  <div class="kick">Putting the full merge gadget together · How we count the parameters · incidence as growth</div>
+  <h3>How the incidence grows: start from one shared wire</h3>
+  <p class="ans tex">Fix one wire $w$ of pair $j$. Block $j+1$ reads it in one shift of one record. <b>That fixes two gates. Three sums stay open: the other shift, the reader $X'$, and $U_F$ of the next pair.</b> So at most $K\,a^4$ monomials contain $w$.</p>
+  <div data-scene="growa"></div>
+  <div class="rule lemma tex"><span class="lbl">From one wire to $a'$</span>
+  <p>$$\#\{M'\ni w\}\le\underbrace{Ka}_{\text{other shift}}\cdot\underbrace{a}_{X'}\cdot\underbrace{Ka^2}_{U_F\text{ of pair }j+1}=K\,a^4,\qquad a'\le10\,K\,a^4$$</p></div>
+  <p class="src tex">The picture uses $a=2$ and one kind of shared wire, a wire of $\kappa_{\rm in}(X,Y)$. The numbers $54$ and $108$ are checked by scripts/check_web_counting_trees.py. The cases for the other kinds of wire are my reading of convention (iv).</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:871" id="c-countl" data-nav="6.5 Counting L′: the tree">
+  <div class="kick">Putting the full merge gadget together · How we count the parameters</div>
+  <h3>The same count as a tree: the monomials</h3>
+  <p class="ans tex">We name a new monomial by the old monomials it comes from. <b>Each factor comes from one piece of the gadget, and each piece sits on one dot or one line.</b> Six dots, five lines: $L'\le K\,L\,a^5$.</p>
+  <div data-scene="countl"></div>
+  <div class="rule lemma tex"><span class="lbl">The tree, the gadget, the count</span>
+  <ul class="short">
+    <li><b>$X$</b> · outer catalyst $\kappa_1$ of this pair · the kernel edge $z_az_b$ · at most $L$ options.</li>
+    <li><b>$X$–$Y$, $X$–$Y'$</b> · inner catalysts, popped out by $U_F$ · the terms $\Phi_a,\Phi_b$ · at most $a$ options each.</li>
+    <li><b>$R$–$X$</b> · the frame label $v$ across the junction · the singlet bit $\beta_u\beta_v$ of $\kappa_2$ of $R$ · at most $a$ options.</li>
+    <li><b>$C$–$R$, $C'$–$R$</b> · inner catalysts of the previous pair · the shifts $\delta_u,\delta_v$ · at most $a$ options each.</li>
+  </ul>
+  <p>$$\text{new monomial}=\underbrace{(\beta_u+\delta_u)(\beta_v+\delta_v)}_{\text{frame term, degree}\le6}\cdot\underbrace{(z_a+\Phi_a)(z_b+\Phi_b)}_{\text{switch term, degree}\le4}$$</p>
+  <p>$$L'\le K\cdot L\cdot a\cdot a^2\cdot a^2=K\,L\,a^5$$</p></div>
+  <p class="src tex">Follows the paragraph "How we count the parameters" (status in the source: checked deduction). The tree counts are checked on explicit graphs by scripts/check_web_counting_trees.py. That the monomials of the gadget are these trees is the argument of the paper; scripts/check_catalyst_width.py checks it on restrictions.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:872" id="c-counta" data-nav="6.5 Counting a′: shared wires">
+  <div class="kick">Putting the full merge gadget together · How we count the parameters · incidence</div>
+  <h3>The same count as a tree: the incidence</h3>
+  <p class="ans tex">Two new monomials are neighbours if they share a wire. <b>Each shared wire is made for one old line. That fixes one of the five lines of the neighbour's tree.</b> Four stay free: $a'\le K\,a^4$.</p>
+  <div data-scene="counta"></div>
+  <div class="rule lemma tex"><span class="lbl">Why the exponent is $4$</span>
+  <ul class="short">
+    <li>A tree has five lines: two from the two factors of the singlet bit, one across the junction, two from the two factors of $z_az_b$.</li>
+    <li>A shared wire fixes one of them. $5-1=4$ lines stay free, with at most $a$ options each.</li>
+    <li>$M$ has at most ten wires: $a'\le10\,K\,a^4$.</li>
+    <li>Without a copy per reader a wire fixes only a dot. Then five lines stay free: $a^5$.</li>
+  </ul></div>
+  <p class="src tex">The picture draws one kind of shared wire: a wire of an inner catalyst. Copies and written labels fix a line in the same way. The counts through an edge and through a dot are checked on explicit graphs by scripts/check_web_counting_trees.py.</p>
+</section>
+
+<section class="card" data-stale="1" data-src="counting.tex:919" id="c-passes" data-nav="6.5 All passes (Theorem 6.11)">
+  <div class="kick">§6.5–6.6 · Lemmas 6.8, 6.10 · Theorems 6.9, 6.11</div>
+  <h3>One pass, then all passes at once</h3>
+  <p class="ans tex">Each pass halves the chain. <b>All preparations move to the front and run in parallel.</b> Depth is constant. Width pays for it.</p>
+  <div data-scene="passes"></div>
+  <div class="rule lemma tex"><span class="lbl">Theorem 6.9 · One merge pass</span><p>$$m'\le\lceil m/2\rceil+1,\qquad k'_{\max}\le10,\qquad L'\le K\,L\,a^5,\qquad a'\le K\,a^4$$</p></div>
+  <div class="rule lemma tex"><span class="lbl">Theorem 6.11 · Constant-depth compression</span><p>$$|\psi\rangle|0\rangle\longmapsto(V|\psi\rangle)\otimes|\eta\rangle,\qquad \text{depth } h_*(k_0),\qquad \text{width}\le\mathrm{poly}(w_0+L_0)\,2^{\mathcal O((m+1)^2\log a_0)}$$</p>
+  <p>With Lemma 5.2: $m=d+1$, $a_0\le(2+\ell)^{\mathcal O(1)}$. This gives width $\mathrm{poly}(n,d)\,2^{\mathcal O((d+1)^2\log(2+\ell))}$, and $\mathrm{poly}(n,D)\,2^{\mathcal O((D+1)^2)}$ with one block per clock layer.</p></div>
+</section>
+
+<section class="card" id="c-appB" data-nav="App. B Switched readout, proof" data-src="appendix.tex:28">
+  <div class="kick">Appendix B · proof of Lemma 5.3</div>
+  <h3>Appendix B: the proof of the switched Bell readout, move by move</h3>
+  <p class="ans tex">Slide the swap layer $A^h$ through the readout. It passes the Hadamards unchanged. <b>It relabels the $CZ$ edges from $B$ to $A^hBA^h$, and then it relabels the outcome.</b> This card belongs right after Lemma 5.3.</p>
+  <div data-scene="s5a_appB"></div>
+  <div class="rule lemma tex"><span class="lbl">Appendix B · full statement</span>
+  <p>For any matching $\pi$ of even–odd pairs, $R_\pi=H_{\kappa_S}\,(-1)^{q_\pi}\,H_{\rm odd}$ with $q_\pi(z)=\sum_{(u,v)\in\pi}z_uz_v$. Set $q_0:=q_B$ and $\Delta q:=q_B+q_{ABA}$. For every control bit $h$ and outcome $\beta'_{\kappa_S}$, with $\beta_{\kappa_S}:=A^h\beta'_{\kappa_S}$:</p>
+  <ul class="short">
+    <li><b>(a) Controlled-$Z$ form.</b> $\langle\beta'_{\kappa_S}|\,R_B\,A^{h}=\langle\beta_{\kappa_S}|\,H_{\kappa_S}\,(-1)^{h\,\Delta q}\,(-1)^{q_0}\,H_{\rm odd}$.</li>
+    <li><b>(b) Pauli-frame update.</b> Absorbing $B^{p\oplus h}$ into $R_B$ adds $Z^{m_S}$ on every wire in the parity $p$, and the record-only sign $(-1)^{m_Sh}$. Here $m_S=q_0(\beta'_{\kappa_S})=q_0(\beta_{\kappa_S})+h\,\Delta q(\beta_{\kappa_S})$.</li>
+  </ul>
+  <p>Key step: $(-1)^{q_0}A^h=A^h\,(-1)^{q_{A^hBA^h}}=A^h\,(-1)^{q_0+h\,\Delta q}$.</p></div>
+  <p class="src tex">Proof of Appendix B on $\mathbb Z_4$ with $A=A_+$. Checked by scripts/check_switched_readout_cz.py; the outcome numbers by scripts/check_web_popout.py.</p>
+</section>
+
+</main>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true">
+  <div class="mwin">
+    <div class="mhead">
+      <button class="b mback" title="Back one level">&#9664; Back</button>
+      <div class="mcrumbs"></div>
+      <button class="b mclose" title="Close (Esc)">Close &#10005;</button>
+    </div>
+    <div class="mbody"></div>
+  </div>
+</div>
+</body>
+</html>
