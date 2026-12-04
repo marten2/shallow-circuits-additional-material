@@ -1,19 +1,19 @@
 # Depth reduction for Clifford+T circuits with fanout
 
-This Lean 4 + Mathlib package formalizes the main theorem of the arXiv v1 manuscript.
-Its main theorem, `thm:main`, says that every bounded-arity Clifford+T circuit
-has an exact, clean implementation of absolute constant depth over
-`{H, S, T, CNOT, fanout}`. The formalization is
-`DepthReduction.Manuscript.main` in
+This Lean 4 + Mathlib package formalizes the main theorem of the manuscript:
+every bounded-arity Clifford+T circuit has an exact, clean implementation of
+absolute constant depth over `{H, S, T, CNOT, fanout}` (`thm:main`). The
+formalization is `DepthReduction.Manuscript.main` in
 [`DepthReduction/Manuscript/Main.lean`](DepthReduction/Manuscript/Main.lean).
 It follows the manuscript's construction: a flag pass, the relayed seed pass
 (`lem:relayed`), the merge rounds of `thm:hd-compression`, and a terminal
 compiler with forward–flip–inverse restoration (`cor:main-from-hd`).
 
-The package also contains an optimized construction with native depth 144
-(`DepthReduction.Efficient.direct_144_main`) and an older construction from
-an earlier single-file draft (`DepthReduction.Paper.main`).
-These are described in the last sections.
+The package also includes an optimized construction with native depth 144
+(`DepthReduction.Efficient.direct_144_main`) and exact-collapse follow-up
+results (`DepthReduction.Exact`, `DepthReduction.Consequences`). See
+[RESULTS.md](RESULTS.md) for a concise summary table of all formalized paper
+and beyond-paper theorems.
 
 ## What `Manuscript.main` proves
 
@@ -80,10 +80,10 @@ The notions in the statement are the following.
   `Paper.Composition.compiledDepthBound 4 = 790` layers.
 
 `Main.lean` also proves `Manuscript.source_reduction` (the T-depth clause on
-its own), `Manuscript.main_spreadSource` (the second clause for the existing
-sources `Seed.Native.Spread.Source`, the shape used by `Paper.main`) and
-`Manuscript.main_weak` (the same circuit with the weaker width
-`poly(n, d, ℓ)^O(d³)`, without the incidence half of `lem:count`).
+its own), `Manuscript.main_spreadSource` (the second clause for
+`Seed.Native.Spread.Source`) and `Manuscript.main_weak` (the same circuit with
+the weaker width `poly(n, d, ℓ)^O(d³)`, without the incidence half of
+`lem:count`).
 
 **Axioms.** `Manuscript.main` and every other theorem in the package use no
 `sorry`, `admit`, `axiom`, or `native_decide`. The only axioms used are Lean's
@@ -297,9 +297,9 @@ bounds for ordinary and bounded-spread sources. The ordinary bound is
 `Manuscript.Source`, charging seven native T layers per source stage.
 Import `DepthReduction.Efficient` for all three declarations.
 
-The construction starts from a 153-layer schedule (`36 + 7 + 67 + 7 + 36`), which is
-`Efficient.direct_153_main`. Its main changes to the paper construction are
-the following:
+The construction starts from a 153-layer schedule (`36 + 7 + 67 + 7 + 36`),
+`Efficient.direct_153_main`. Its main optimizations over the manuscript
+construction are:
 
 * **Six-qubit probe.** A six-qubit right-hand probe replaces the paper's
   probe in the paired-bank rewrite (`Efficient.Probe.branch_exact`,
@@ -350,21 +350,14 @@ Three refinements bring 153 down to 144:
 | Resource cleanup | 35 | as for preparation |
 | **Total** | **144** | `Efficient.ProbeSix.encoded_144_and_width` |
 
-### The older paper construction
+### Shared infrastructure
 
-`DepthReduction.Paper.main` ([`DepthReduction/PaperTheorem.lean`](DepthReduction/PaperTheorem.lean))
-proves Theorem 1 of an earlier draft construction. It
-has the same two clauses, with its own envelopes. Its depth bound
-`Paper.depthBound` is `R + 790`, where
-`R = Paper.Composition.FlaggedSeed.roundTripDepth ≤ 1004`, so the bound is at
-most 1,794 (`Paper.depthBound_le`). That construction stops at four banks of
-arity at most twelve. The package root still exports the older theorem. The manuscript and
-optimized targets import the shared `Paper.implementsWithin` predicate
-from `Implements.lean`. The manuscript construction also uses these
-shared components:
+The manuscript, optimized, and exact-collapse tracks share these core
+components:
 
 * the circuit model `Circuit.Gate`, `Circuit.Layer`, `Circuit.Program`,
-  `Circuit.run`, `Circuit.depth` and `Circuit.Clean` (`Circuit.lean`);
+  `Circuit.run`, `Circuit.depth`, `Circuit.Clean` (`Circuit.lean`), and the
+  `Paper.implementsWithin` predicate (`Implements.lean`);
 * the pass and chain framework `Paper.Composition.Pass`,
   `Paper.Composition.Chain`, `Paper.Composition.flagged` and
   `Paper.Composition.RoundState` (`PassComposition.lean`,
@@ -383,10 +376,6 @@ shared components:
 * the terminal bank compilers `Circuit.TerminalChain.depth_bound`
   (`TerminalChain.lean`) and `Circuit.NativeBank.compile_exact`
   (`NativeBank.lean`).
-
-It also reuses smaller pieces such as `Circuit.GraphPhase.compile`,
-`Circuit.CoherentWrite.compile`, `Efficient.ControlledSwap.compile` and the
-seed banks `Seed.bank` and `Seed.frame`.
 
 ## Exactness follow-up
 
@@ -423,5 +412,5 @@ SELECT, LCU, and QSVT compilers (`Select*`, `LCUContinuous`, `QSVTSignal`),
 programmable fanout architectures (`FixedArchitecture`, `ProgrammableFanout`),
 and the formula barrier (`FormulaBarrier`).
 
-See [RESULTS.md](RESULTS.md) for a concise index of all formalized paper and beyond-paper results.
-
+See [RESULTS.md](RESULTS.md) for a concise index of all formalized paper and
+beyond-paper results.
