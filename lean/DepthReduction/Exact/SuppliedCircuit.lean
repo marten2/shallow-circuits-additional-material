@@ -88,25 +88,35 @@ open Circuit
 
 noncomputable section
 
-/-- Extend an operation with a read-only spectator while retaining its separate resource. -/
-theorem with_spectator {I J A : Type} [DecidableEq I] [DecidableEq J] [DecidableEq A]
-    [Fintype J] (p : Program (I ⊕ A)) (f : (I → Bool) → (I → Bool)) (ρ : Ket A)
-    (hp : ∀ ψ, run p (tensor ψ ρ) = tensor (ψ ∘ f) ρ) :
-    ∃ q : Program ((I ⊕ J) ⊕ A), depth q = depth p ∧
-      ∀ ψ, run q (tensor ψ ρ) =
-        tensor (fun v => ψ (Sum.elim (f (v ∘ Sum.inl)) (v ∘ Sum.inr))) ρ := by
-  let e := (Equiv.sumAssoc I A J).trans
+/-- Keep spectators between the operation's logical wires and its
+separate resource. -/
+def spectatorLayout (I J A : Type) : ((I ⊕ A) ⊕ J) ≃ ((I ⊕ J) ⊕ A) :=
+  (Equiv.sumAssoc I A J).trans
     ((Equiv.sumCongr (Equiv.refl I) (Equiv.sumComm A J)).trans (Equiv.sumAssoc I J A).symm)
-  refine ⟨(parallel p ([] : Program J)).map (Layer.rename e.toEmbedding), ?_, fun ψ => ?_⟩
-  · change (List.map _ _).length = _
-    rw [List.length_map]
-    exact (parallel_depth p ([] : Program J)).trans (max_zero _)
+
+def spectatorProgram {I J A : Type} [DecidableEq I] [DecidableEq J] [DecidableEq A]
+    (p : Program (I ⊕ A)) : Program ((I ⊕ J) ⊕ A) :=
+  (parallel p ([] : Program J)).map (Layer.rename (spectatorLayout I J A).toEmbedding)
+
+theorem spectatorProgram_depth {I J A : Type} [DecidableEq I] [DecidableEq J] [DecidableEq A]
+    (p : Program (I ⊕ A)) : depth (spectatorProgram (J := J) p) = depth p := by
+  change (List.map _ _).length = _
+  rw [List.length_map]
+  exact (parallel_depth p ([] : Program J)).trans (max_zero _)
+
+theorem spectatorProgram_exact {I J A : Type} [DecidableEq I] [DecidableEq J] [DecidableEq A]
+    [Fintype J] (p : Program (I ⊕ A)) (f : (I → Bool) → (I → Bool)) (ρ : Ket A)
+    (hp : ∀ ψ, run p (tensor ψ ρ) = tensor (ψ ∘ f) ρ) (ψ : Ket (I ⊕ J)) :
+    run (spectatorProgram (J := J) p) (tensor ψ ρ) =
+      tensor (fun v => ψ (Sum.elim (f (v ∘ Sum.inl)) (v ∘ Sum.inr))) ρ := by
+  let e := spectatorLayout I J A
   let χ := relabel e.symm (tensor ψ ρ)
   have pack : relabel e χ = tensor ψ ρ := by
     funext x
     apply congrArg (tensor ψ ρ)
     funext j
     simp [Function.comp_def]
+  change run ((parallel p ([] : Program J)).map (Layer.rename e.toEmbedding)) _ = _
   rw [← pack, rename_run]
   funext v
   let u := v ∘ e
@@ -129,6 +139,80 @@ theorem with_spectator {I J A : Type} [DecidableEq I] [DecidableEq J] [Decidable
   rw [eq]
   rfl
 
+/-- Extend an operation with a read-only spectator while retaining its separate resource. -/
+theorem with_spectator {I J A : Type} [DecidableEq I] [DecidableEq J] [DecidableEq A]
+    [Fintype J] (p : Program (I ⊕ A)) (f : (I → Bool) → (I → Bool)) (ρ : Ket A)
+    (hp : ∀ ψ, run p (tensor ψ ρ) = tensor (ψ ∘ f) ρ) :
+    ∃ q : Program ((I ⊕ J) ⊕ A), depth q = depth p ∧
+      ∀ ψ, run q (tensor ψ ρ) =
+        tensor (fun v => ψ (Sum.elim (f (v ∘ Sum.inl)) (v ∘ Sum.inr))) ρ :=
+  ⟨spectatorProgram p,spectatorProgram_depth p,spectatorProgram_exact p f ρ hp⟩
+
+abbrev Unused {I L : Type} (embed : I ↪ L) := {j : L // j ∉ Set.range embed}
+
+def placementLayout {I L : Type} (embed : I ↪ L) : I ⊕ Unused embed ≃ L := by
+  classical
+  exact (Equiv.sumCongr (Equiv.ofInjective embed embed.injective) (Equiv.refl _)).trans
+    (Equiv.sumCompl (· ∈ Set.range embed))
+
+def placedProgram {I L A : Type} [DecidableEq I] [DecidableEq L] [DecidableEq A]
+    (embed : I ↪ L) (p : Program (I ⊕ A)) : Program (L ⊕ A) :=
+  (spectatorProgram (J := Unused embed) p).map
+    (Layer.rename (Equiv.sumCongr (placementLayout embed) (Equiv.refl A)).toEmbedding)
+
+def placedMove {I L : Type} (embed : I ↪ L) (f : (I → Bool) → I → Bool) (x : L → Bool) :
+    L → Bool :=
+  Sum.elim (f (x ∘ embed)) (x ∘ Subtype.val) ∘ (placementLayout embed).symm
+
+theorem placedProgram_depth {I L A : Type} [DecidableEq I] [DecidableEq L] [DecidableEq A]
+    (embed : I ↪ L) (p : Program (I ⊕ A)) : depth (placedProgram embed p) = depth p := by
+  simpa only [placedProgram,depth,List.length_map] using (spectatorProgram_depth (J := Unused embed) p)
+
+open Manuscript.Pair in
+theorem placedProgram_eq_rename {I L A : Type} [DecidableEq I] [DecidableEq L] [DecidableEq A]
+    (embed : I ↪ L) (p : Program (I ⊕ A)) :
+    placedProgram embed p = p.map (Layer.rename (embed.sumMap (Function.Embedding.refl A))) := by
+  rw [placedProgram,spectatorProgram,parallel_nil_eq,map_rename_rename,map_rename_rename]
+  apply rename_congr
+  intro j
+  cases j <;> rfl
+
+theorem placedMove_on {I L : Type} (embed : I ↪ L) (f : (I → Bool) → I → Bool) (x : L → Bool) :
+    placedMove embed f x ∘ embed = f (x ∘ embed) := by
+  funext i
+  change (Sum.elim (f (x ∘ embed)) (x ∘ Subtype.val) ∘ (placementLayout embed).symm)
+    (placementLayout embed (.inl i)) = _
+  simp
+
+theorem placedMove_off {I L : Type} (embed : I ↪ L) (f : (I → Bool) → I → Bool)
+    (x : L → Bool) (j : L) (h : j ∉ Set.range embed) : placedMove embed f x j = x j := by
+  change (Sum.elim (f (x ∘ embed)) (x ∘ Subtype.val) ∘ (placementLayout embed).symm)
+    (placementLayout embed (.inr ⟨j,h⟩)) = _
+  simp
+
+theorem placedProgram_exact {I L A : Type} [DecidableEq I] [DecidableEq L] [DecidableEq A] [Fintype L]
+    (embed : I ↪ L) (p : Program (I ⊕ A)) (f : (I → Bool) → I → Bool) (ρ : Ket A)
+    (hp : ∀ ψ, run p (tensor ψ ρ) = tensor (ψ ∘ f) ρ) (ψ : Ket L) :
+    run (placedProgram embed p) (tensor ψ ρ) = tensor (ψ ∘ placedMove embed f) ρ := by
+  classical
+  let J := Unused embed
+  let e := placementLayout embed
+  let E := Equiv.sumCongr e (Equiv.refl A)
+  let q := spectatorProgram (J := J) p
+  have exactQ := spectatorProgram_exact (J := J) p f ρ hp
+  have tens (φ : Ket (I ⊕ J)) : relabel E (tensor φ ρ) = tensor (relabel e φ) ρ := rfl
+  have eq (x : L → Bool) : (x ∘ e) ∘ e.symm = x := by
+    funext i
+    simp [Function.comp_def]
+  have pack : relabel E (tensor (relabel e.symm ψ) ρ) = tensor ψ ρ := by
+    rw [tens]
+    apply congrArg (fun φ => tensor φ ρ)
+    funext x
+    exact congrArg ψ (eq x)
+  change run (q.map (Layer.rename E.toEmbedding)) _ = _
+  rw [← pack, rename_run, exactQ, tens]
+  rfl
+
 /-- Place a supplied-resource operation on any injectively selected
 subset of a finite logical register. -/
 theorem place {I L A : Type} [DecidableEq I] [DecidableEq L] [DecidableEq A] [Fintype L]
@@ -138,39 +222,9 @@ theorem place {I L A : Type} [DecidableEq I] [DecidableEq L] [DecidableEq A] [Fi
       depth q = depth p ∧
       (∀ x, g x ∘ embed = f (x ∘ embed)) ∧
       (∀ x j, j ∉ Set.range embed → g x j = x j) ∧
-      ∀ ψ, run q (tensor ψ ρ) = tensor (ψ ∘ g) ρ := by
-  classical
-  let J := {j : L // j ∉ Set.range embed}
-  let e : I ⊕ J ≃ L :=
-    (Equiv.sumCongr (Equiv.ofInjective embed embed.injective) (Equiv.refl _)).trans
-      (Equiv.sumCompl (· ∈ Set.range embed))
-  let E := Equiv.sumCongr e (Equiv.refl A)
-  let g := fun x : L → Bool => Sum.elim (f (x ∘ embed)) (x ∘ Subtype.val) ∘ e.symm
-  obtain ⟨q, dep, exactQ⟩ := with_spectator (J := J) p f ρ hp
-  have F (x : L → Bool) :
-      g x ∘ e = Sum.elim (f (x ∘ embed)) (x ∘ Subtype.val) := by
-    funext i
-    simp [g, Function.comp_def]
-  refine ⟨q.map (Layer.rename E.toEmbedding), g, by simpa [depth] using dep, ?_, ?_, ?_⟩
-  · intro x
-    funext i
-    exact congrFun (F x) (.inl i)
-  · intro x j h
-    exact congrFun (F x) (.inr ⟨j, h⟩)
-  · intro ψ
-    have tens (φ : Ket (I ⊕ J)) : relabel E (tensor φ ρ) = tensor (relabel e φ) ρ := rfl
-    have eq (x : L → Bool) : (x ∘ e) ∘ e.symm = x := by
-      funext i
-      simp [Function.comp_def]
-    have pack : relabel E (tensor (relabel e.symm ψ) ρ) = tensor ψ ρ := by
-      rw [tens]
-      apply congrArg (fun φ => tensor φ ρ)
-      funext x
-      exact congrArg ψ (eq x)
-    rw [← pack, rename_run, exactQ, tens]
-    apply congrArg (fun φ => tensor φ ρ)
-    funext x
-    rfl
+      ∀ ψ, run q (tensor ψ ρ) = tensor (ψ ∘ g) ρ :=
+  ⟨placedProgram embed p,placedMove embed f,placedProgram_depth embed p,
+    placedMove_on embed f,placedMove_off embed f,placedProgram_exact embed p f ρ hp⟩
 
 /-- The logical result of a compute, copy, and uncompute sandwich. -/
 def outputMove {D S O : Type} (e : Equiv.Perm (D ⊕ S → Bool))
@@ -178,30 +232,52 @@ def outputMove {D S O : Type} (e : Equiv.Perm (D ⊕ S → Bool))
   Sum.elim (v ∘ Sum.inl) fun j =>
     xor (v (.inr j)) (e (Sum.elim (v ∘ Sum.inl) (fun _ => false)) (src j))
 
-/-- Compute on zero workspace, copy the selected result wires, then
-uncompute. The supplied resource is returned on arbitrary input kets. -/
-theorem xor_from_compute {D S O A : Type} [DecidableEq D] [DecidableEq S]
+def xorOutputLayout (D S O : Type) : ((D ⊕ S) ⊕ O) ≃ (D ⊕ O) ⊕ S :=
+  (Equiv.sumAssoc D S O).trans
+    ((Equiv.sumCongr (Equiv.refl D) (Equiv.sumComm S O)).trans (Equiv.sumAssoc D O S).symm)
+
+def xorReadout {D S O A : Type} [DecidableEq D] [DecidableEq S] [DecidableEq O] [DecidableEq A]
+    [Fintype D] [Fintype S] [Fintype O] (src : O → D ⊕ S) : Program (((D ⊕ S) ⊕ O) ⊕ A) :=
+  parallel [Scatter.layer (some ∘ src)] ([] : Program A)
+
+/-- The actual schedule that computes on scratch, XORs the selected
+wires into the output, and inverts the computation. -/
+def xorProgram {D S O A : Type} [DecidableEq D] [DecidableEq S]
+    [DecidableEq O] [DecidableEq A] [Fintype D] [Fintype S] [Fintype O]
+    (p : Program ((D ⊕ S) ⊕ A)) (src : O → D ⊕ S) : Program ((D ⊕ O) ⊕ (S ⊕ A)) :=
+  let c := xorOutputLayout D S O
+  let C := (Equiv.sumCongr c (Equiv.refl A)).trans (Equiv.sumAssoc (D ⊕ O) S A)
+  let prep := spectatorProgram (J := O) p
+  (prep ++ xorReadout src ++ Inverse.program prep).map (Layer.rename C.toEmbedding)
+
+theorem xorProgram_depth {D S O A : Type} [DecidableEq D] [DecidableEq S]
+    [DecidableEq O] [DecidableEq A] [Fintype D] [Fintype S] [Fintype O]
+    (p : Program ((D ⊕ S) ⊕ A)) (src : O → D ⊕ S) :
+    depth (xorProgram p src (O := O)) ≤ 5 * depth p + 1 := by
+  let prep := spectatorProgram (J := O) p
+  have dp := spectatorProgram_depth (J := O) p
+  have dr : depth (xorReadout (A := A) src) = 1 := rfl
+  have di := Inverse.depth_program prep
+  simp only [xorProgram,depth,List.length_map,List.length_append] at dp dr di ⊢
+  change prep.length = p.length at dp
+  change prep.length + (xorReadout (A:=A) src).length + (Inverse.program prep).length ≤ _
+  omega
+
+theorem xorProgram_exact {D S O A : Type} [DecidableEq D] [DecidableEq S]
     [DecidableEq O] [DecidableEq A] [Fintype D] [Fintype S] [Fintype O]
     (p : Program ((D ⊕ S) ⊕ A)) (e : Equiv.Perm (D ⊕ S → Bool))
     (src : O → D ⊕ S) (ρ : Ket A)
-    (hp : ∀ ψ, run p (tensor ψ ρ) = tensor (ψ ∘ e.symm) ρ) :
-    ∃ q : Program ((D ⊕ O) ⊕ (S ⊕ A)), depth q ≤ 5 * depth p + 1 ∧
-      ∀ ψ : Ket (D ⊕ O), run q (tensor ψ (tensor (NativeBank.basis (fun _ : S => false)) ρ)) =
-        tensor (ψ ∘ outputMove e src) (tensor (NativeBank.basis (fun _ : S => false)) ρ) := by
-  let c := (Equiv.sumAssoc D S O).trans
-    ((Equiv.sumCongr (Equiv.refl D) (Equiv.sumComm S O)).trans (Equiv.sumAssoc D O S).symm)
+    (hp : ∀ ψ, run p (tensor ψ ρ) = tensor (ψ ∘ e.symm) ρ) (ψ : Ket (D ⊕ O)) :
+    run (xorProgram p src) (tensor ψ (tensor (NativeBank.basis (fun _ : S => false)) ρ)) =
+      tensor (ψ ∘ outputMove e src) (tensor (NativeBank.basis (fun _ : S => false)) ρ) := by
+  let c := xorOutputLayout D S O
   let C := (Equiv.sumCongr c (Equiv.refl A)).trans (Equiv.sumAssoc (D ⊕ O) S A)
   let χ := fun ψ : Ket (D ⊕ O) => relabel c.symm (cleanInput (A := S) ψ)
-  obtain ⟨prep, dep, prepExact⟩ := with_spectator (J := O) p e.symm ρ hp
+  let prep := spectatorProgram (J := O) p
+  have prepExact := spectatorProgram_exact (J := O) p e.symm ρ hp
   let move := fun x : (D ⊕ S) ⊕ O → Bool => Sum.elim (e.symm (x ∘ Sum.inl)) (x ∘ Sum.inr)
-  let readout := [Scatter.layer (some ∘ src)]
-  let read := parallel readout ([] : Program A)
+  let read := xorReadout (A := A) src
   let raw := prep ++ read ++ Inverse.program prep
-  refine ⟨raw.map (Layer.rename C.toEmbedding), ?_, fun ψ => ?_⟩
-  · have dr : depth read = 1 := rfl
-    have di := Inverse.depth_program prep
-    simp only [raw, depth, List.length_map, List.length_append] at dep dr di ⊢
-    omega
   have pack (φ : Ket (D ⊕ O)) :
       relabel C (tensor (χ φ) ρ) = tensor φ (tensor (NativeBank.basis (fun _ : S => false)) ρ) := by
     funext v
@@ -218,6 +294,7 @@ theorem xor_from_compute {D S O A : Type} [DecidableEq D] [DecidableEq S]
       simp [cleanInput, tensor, NativeBank.basis, h, hz, Function.comp_def]
   have write (φ : Ket ((D ⊕ S) ⊕ O)) :
       run read (tensor φ ρ) = tensor (φ ∘ Scatter.copyWord (some ∘ src)) ρ := by
+    change run (parallel [Scatter.layer (some ∘ src)] ([] : Program A)) _ = _
     rw [parallel_run, run_nil]
     apply congrArg (fun v => tensor v ρ)
     funext v
@@ -254,6 +331,7 @@ theorem xor_from_compute {D S O A : Type} [DecidableEq D] [DecidableEq S]
       | inl i => rfl
       | inr i => exact congrArg (xor (v (.inr i))) (congrFun eq (src i))
     · rw [ite_eq_right zero, ite_eq_right zero]
+  change run (raw.map (Layer.rename C.toEmbedding)) _ = _
   rw [← pack ψ, ← pack (ψ ∘ outputMove e src), rename_run]
   apply congrArg (relabel C)
   simp only [raw, run_append]
@@ -263,6 +341,18 @@ theorem xor_from_compute {D S O A : Type} [DecidableEq D] [DecidableEq S]
   have h := prepExact (χ (ψ ∘ outputMove e src))
   change run prep _ = tensor (χ (ψ ∘ outputMove e src) ∘ move) ρ at h
   rw [← h, Inverse.cancel]
+
+/-- Compute on zero workspace, copy the selected result wires, then
+uncompute. The supplied resource is returned on arbitrary input kets. -/
+theorem xor_from_compute {D S O A : Type} [DecidableEq D] [DecidableEq S]
+    [DecidableEq O] [DecidableEq A] [Fintype D] [Fintype S] [Fintype O]
+    (p : Program ((D ⊕ S) ⊕ A)) (e : Equiv.Perm (D ⊕ S → Bool))
+    (src : O → D ⊕ S) (ρ : Ket A)
+    (hp : ∀ ψ, run p (tensor ψ ρ) = tensor (ψ ∘ e.symm) ρ) :
+    ∃ q : Program ((D ⊕ O) ⊕ (S ⊕ A)), depth q ≤ 5 * depth p + 1 ∧
+      ∀ ψ : Ket (D ⊕ O), run q (tensor ψ (tensor (NativeBank.basis (fun _ : S => false)) ρ)) =
+        tensor (ψ ∘ outputMove e src) (tensor (NativeBank.basis (fun _ : S => false)) ρ) :=
+  ⟨xorProgram p src,xorProgram_depth p src,xorProgram_exact p e src ρ hp⟩
 
 end
 end DepthReduction.Exact.RadixNode

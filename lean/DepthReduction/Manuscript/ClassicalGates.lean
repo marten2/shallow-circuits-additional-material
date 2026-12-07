@@ -2,6 +2,7 @@ module
 
 public import DepthReduction.Exact.FanoutExpansion
 public import DepthReduction.Manuscript.PathBudget
+public import DepthReduction.CircuitGateCount
 
 /-! # Exact ordinary XOR writes of binary Boolean gates -/
 
@@ -113,9 +114,9 @@ def nonlinear (f : Bool → Bool → Bool) : Bool :=
 
 /-- A binary truth table writes into a separate target on an arbitrary
 ambient ket. The two control wires and target are distinct. -/
-theorem binary_gate_path (a b t : W) (hab : a ≠ b) (ha : a ≠ t) (hb : b ≠ t)
+theorem binary_gate_path_cost (a b t : W) (hab : a ≠ b) (ha : a ≠ t) (hb : b ≠ t)
     (f : Bool → Bool → Bool) :
-    ∃ p : Program W, depth p ≤ 43 ∧ OrdinaryProgram p ∧
+    ∃ p : Program W, depth p ≤ 43 ∧ gateCount p = depth p ∧ OrdinaryProgram p ∧
       PathBudget.Bound p (fun _ => 0) (fun _ => if nonlinear f then 43 else 0) ∧
       ∀ ψ, run p ψ = ψ ∘ writeBit a b t f := by
   let c₀ := f false false
@@ -139,7 +140,15 @@ theorem binary_gate_path (a b t : W) (hab : a ≠ b) (ha : a ≠ t) (hb : b ≠ 
     change depth (if c₃ then p₃ else []) ≤ 37 at d₃
     simp only [p,depth,List.length_append] at *
     omega
-  refine ⟨p,depthCap,?_,?_,?_⟩
+  refine ⟨p,depthCap,?_,?_,?_,?_⟩
+  · have count (s : Bool) (gs : List (Gate W)) :
+        gateCount (if s then serial gs else []) = depth (if s then serial gs else []) := by
+      cases s
+      · rfl
+      · change gateCount (serial gs) = depth (serial gs)
+        rw [gateCount_serial]
+        exact (List.length_map _).symm
+    simp only [p, p₀, p₁, p₂, p₃, gateCount_append, count, depth, List.length_append]
   · have o₀ : OrdinaryProgram p₀ := by
       apply ordinary_serial
       intro g h
@@ -192,6 +201,14 @@ theorem binary_gate_path (a b t : W) (hab : a ≠ b) (ha : a ≠ t) (hb : b ≠ 
         (c₃ && (x a && x b)))) = f (x a) (x b) := by
       simpa only [c₀,c₁,c₂,c₃,nonlinear,Bool.and_true,Bool.and_assoc,Bool.xor_assoc] using anf f (x a) (x b)
     exact congrArg (fun z => Function.update x t (xor (x t) z)) e
+
+theorem binary_gate_path (a b t : W) (hab : a ≠ b) (ha : a ≠ t) (hb : b ≠ t)
+    (f : Bool → Bool → Bool) :
+    ∃ p : Program W, depth p ≤ 43 ∧ OrdinaryProgram p ∧
+      PathBudget.Bound p (fun _ => 0) (fun _ => if nonlinear f then 43 else 0) ∧
+      ∀ ψ, run p ψ = ψ ∘ writeBit a b t f := by
+  obtain ⟨p, d, _, o, budget, act⟩ := binary_gate_path_cost a b t hab ha hb f
+  exact ⟨p, d, o, budget, act⟩
 
 /-- A binary truth table writes into a separate target on an arbitrary ket. -/
 theorem binary_gate (a b t : W) (hab : a ≠ b) (ha : a ≠ t) (hb : b ≠ t)

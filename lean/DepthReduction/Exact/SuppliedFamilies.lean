@@ -157,18 +157,23 @@ theorem prepare_pair {U V M N : Type} [DecidableEq U] [DecidableEq V]
   rw [mul_mul_mul_comm]
   rfl
 
-/-- Place independent supplied-resource circuits in parallel. The
-shared logical ket may have arbitrary entanglement across the family. -/
-theorem supplied_family (p : (i : I) → Program (L i ⊕ A i))
+def suppliedFamilyProgram (order : List I) (unique : order.Nodup)
+    (p : (i : I) → Program (L i ⊕ A i)) : Program (Sigma L ⊕ Sigma A) :=
+  (orderedFamily order unique p).map (Layer.rename splitFamily.toEmbedding)
+
+theorem suppliedFamilyProgram_depth (order : List I) (unique : order.Nodup)
+    (p : (i : I) → Program (L i ⊕ A i)) (D : ℕ) (dep : ∀ i, depth (p i) ≤ D) :
+    depth (suppliedFamilyProgram order unique p) ≤ D := by
+  simpa only [suppliedFamilyProgram,depth,List.length_map] using (orderedFamily_depth order unique p D dep)
+
+theorem suppliedFamilyProgram_exact (order : List I) (unique : order.Nodup)
+    (complete : ∀ i, i ∈ order) (p : (i : I) → Program (L i ⊕ A i))
     (e : (i : I) → Equiv.Perm (L i → Bool)) (ρ : (i : I) → Ket (A i))
-    (D : ℕ) (dep : ∀ i, depth (p i) ≤ D)
-    (action : ∀ i ψ, run (p i) (tensor ψ (ρ i)) = tensor (ψ ∘ (e i).symm) (ρ i)) :
-    ∃ q : Program (Sigma L ⊕ Sigma A), depth q ≤ D ∧
-      ∀ ψ, run q (tensor ψ (productKet ρ)) =
-        tensor (ψ ∘ (familyPerm e).symm) (productKet ρ) := by
+    (action : ∀ i ψ, run (p i) (tensor ψ (ρ i)) = tensor (ψ ∘ (e i).symm) (ρ i))
+    (ψ : Ket (Sigma L)) :
+    run (suppliedFamilyProgram order unique p) (tensor ψ (productKet ρ)) =
+      tensor (ψ ∘ (familyPerm e).symm) (productKet ρ) := by
   let E : (Σ i, L i ⊕ A i) ≃ Sigma L ⊕ Sigma A := splitFamily
-  let q := (family p).map (Layer.rename E.toEmbedding)
-  refine ⟨q, by simpa [q, depth] using depth_family p D dep, fun ψ => ?_⟩
   classical
   have cfg (f : (i : I) → Ket (L i)) :
       relabel E (productKet (fun i => tensor (f i) (ρ i))) =
@@ -176,13 +181,13 @@ theorem supplied_family (p : (i : I) → Program (L i ⊕ A i))
     funext x
     exact Finset.prod_mul_distrib
   have onBasis (x : Sigma L → Bool) :
-      run q (tensor (basis x) (productKet ρ)) =
+      run (suppliedFamilyProgram order unique p) (tensor (basis x) (productKet ρ)) =
         tensor (basis x ∘ (familyPerm e).symm) (productKet ρ) := by
     have origin : productKet (fun i => basis (fun j => x ⟨i,j⟩)) = basis x :=
       basisProduct x (fun _ => id)
     rw [← origin, ← cfg]
-    dsimp only [q]
-    rw [rename_run, family_exact, funext (fun i => action i _), cfg, origin, basisProduct]
+    dsimp only [suppliedFamilyProgram]
+    rw [rename_run, orderedFamily_exact order unique complete, funext (fun i => action i _), cfg, origin, basisProduct]
     rfl
   have expand (φ : Ket (Sigma L)) :
       tensor φ (productKet ρ) = ∑ x : Sigma L → Bool, φ x • tensor (basis x) (productKet ρ) := by
@@ -202,6 +207,21 @@ theorem supplied_family (p : (i : I) → Program (L i ⊕ A i))
     rw [eq]
     simp
   rw [h, ← expand (ψ ∘ (familyPerm e).symm)]
+
+/-- Place independent supplied-resource circuits in parallel. The
+shared logical ket may have arbitrary entanglement across the family. -/
+theorem supplied_family (p : (i : I) → Program (L i ⊕ A i))
+    (e : (i : I) → Equiv.Perm (L i → Bool)) (ρ : (i : I) → Ket (A i))
+    (D : ℕ) (dep : ∀ i, depth (p i) ≤ D)
+    (action : ∀ i ψ, run (p i) (tensor ψ (ρ i)) = tensor (ψ ∘ (e i).symm) (ρ i)) :
+    ∃ q : Program (Sigma L ⊕ Sigma A), depth q ≤ D ∧
+      ∀ ψ, run q (tensor ψ (productKet ρ)) =
+        tensor (ψ ∘ (familyPerm e).symm) (productKet ρ) := by
+  classical
+  let is := (Finset.univ : Finset I).toList
+  let unique : is.Nodup := Finset.nodup_toList (Finset.univ : Finset I)
+  exact ⟨suppliedFamilyProgram is unique p,suppliedFamilyProgram_depth is unique p D dep,
+    suppliedFamilyProgram_exact is unique (by simp [is]) p e ρ action⟩
 
 end
 end DepthReduction.Exact.ParallelKetFamilies

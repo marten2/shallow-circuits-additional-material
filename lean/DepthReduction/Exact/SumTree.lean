@@ -96,10 +96,10 @@ def rootValue {b r : ℕ} : (h : ℕ) → (Leaf b r h → Bool) → Output b r �
       (Sum.elim (fun i : Digits b r => rootValue h (fun k => x ⟨i.2.1,k⟩) (i.1,i.2.2))
         (fun _ => false)) (.inr j)
 
-private def parentPort {b r : ℕ} (h : ℕ) : Digits b r ⊕ Output b r → Wire b r (h+1) :=
+def parentPort {b r : ℕ} (h : ℕ) : Digits b r ⊕ Output b r → Wire b r (h+1) :=
   Sum.elim (fun i => .inl ⟨i.2.1,root h (i.1,i.2.2)⟩) Sum.inr
 
-private theorem parent_injective {b r : ℕ} (h : ℕ) :
+theorem parent_injective {b r : ℕ} (h : ℕ) :
     Function.Injective (parentPort (b := b) (r := r) h) := by
   rintro (⟨a,i,j⟩|j) (⟨a',i',j'⟩|j') e
   · have eq : (⟨i,root h (a,j)⟩ : Σ _ : Fin (2^b), Wire b r h) = ⟨i',root h (a',j')⟩ := Sum.inl.inj e
@@ -112,7 +112,7 @@ private theorem parent_injective {b r : ℕ} (h : ℕ) :
   · cases e
   · exact congrArg Sum.inr (Sum.inr.inj e)
 
-private theorem node_involutive (b r : ℕ) : Function.Involutive (RadixNode.radixMove (b := b) (r := r)) := by
+theorem node_involutive (b r : ℕ) : Function.Involutive (RadixNode.radixMove (b := b) (r := r)) := by
   intro x
   funext j
   cases j with
@@ -122,7 +122,7 @@ private theorem node_involutive (b r : ℕ) : Function.Involutive (RadixNode.rad
     unfold RadixNode.radixMove at stable ⊢
     simp [Function.comp_def]
 
-private def extendPerm {X Y : Type} (e : Equiv.Perm (X → Bool)) : Equiv.Perm (X ⊕ Y → Bool) where
+def extendPerm {X Y : Type} (e : Equiv.Perm (X → Bool)) : Equiv.Perm (X ⊕ Y → Bool) where
   toFun v := Sum.elim (e (v ∘ Sum.inl)) (v ∘ Sum.inr)
   invFun v := Sum.elim (e.symm (v ∘ Sum.inl)) (v ∘ Sum.inr)
   left_inv := by

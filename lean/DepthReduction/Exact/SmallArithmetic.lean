@@ -200,6 +200,46 @@ private theorem depth_body (t : AndTree (Fin n)) : depth (treeBody t) = 20 * t.h
   change max 0 (10 * t.height) + 1 + max 0 (10 * t.height) = _
   omega
 
+/-- Test whether all bits read by a prescribed tree are zero. The load and
+unload share one native fanout clock each. -/
+@[no_expose] noncomputable def nativeZeroReadout (t : AndTree (Fin n)) :
+    Program (Logical n ⊕ t.Wires) :=
+  let negate := parallel (negateInputs n) ([] : Program t.Wires)
+  negate ++ toggleTree t ++ negate
+
+theorem nativeZeroReadout_depth (t : AndTree (Fin n)) :
+    depth (nativeZeroReadout t) = 20 * t.height + 15 := by
+  change (parallel (negateInputs n) ([] : Program t.Wires) ++
+    ([copyLayer t] ++ treeBody t ++ [copyLayer t]) ++
+    parallel (negateInputs n) ([] : Program t.Wires)).length = _
+  simp only [List.length_append, List.length_singleton]
+  have neg : depth (parallel (negateInputs n) ([] : Program t.Wires)) = 6 := rfl
+  have body := depth_body t
+  unfold depth at neg body
+  omega
+
+theorem nativeZeroReadout_exact (t : AndTree (Fin n))
+    (covers : ∀ x : Fin n → Bool, t.all x = decide (∀ i, x i = true))
+    (ψ : Ket (Logical n)) :
+    run (nativeZeroReadout t) (cleanInput ψ) = cleanInput (zeroTest ψ) := by
+  apply exact_of_basis
+  intro x
+  have bits : t.all (negateWord x ∘ Sum.inl) =
+      decide (∀ i : Fin n, x (.inl i) = false) := by
+    rw [covers]
+    simp [negateWord, Function.comp_def]
+  have word : negateWord (toggleWord (negateWord x)
+      (t.all (negateWord x ∘ Sum.inl))) = zeroWord x := by
+    rw [bits]
+    funext i
+    cases i <;> simp [negateWord, toggleWord, zeroWord, Function.comp_def]
+  have neg (y : Logical n → Bool) :
+      run (parallel (negateInputs n) ([] : Program t.Wires))
+        (basis (Sum.elim y (fun _ => false))) =
+        basis (Sum.elim (negateWord y) (fun _ => false)) :=
+    lift_basis _ _ _ _ (negate_basis y)
+  rw [nativeZeroReadout, run_append, run_append, neg, toggleTree_basis, neg, word]
+
 private theorem all_bits (k : ℕ) (x : Fin (k + 1) → Bool) :
     (AndTree.ofList (0 : Fin (k + 1)) ((List.finRange k).map Fin.succ)).all x =
       decide (∀ i, x i = true) := by
@@ -251,24 +291,9 @@ private theorem all_zero_succ (k : ℕ) :
     · exact ol l h g hg
     · exact oflip l h g hg
   · intro x
-    have bits : t.all (negateWord x ∘ Sum.inl) =
-        decide (∀ i : Fin (k + 1), x (.inl i) = false) := by
-      rw [all_bits]
-      simp [negateWord, Function.comp_def]
-    have word : negateWord (toggleWord (negateWord x)
-        (t.all (negateWord x ∘ Sum.inl))) = zeroWord x := by
-      rw [bits]
-      funext i
-      cases i <;> simp [negateWord, toggleWord, zeroWord, Function.comp_def]
-    have applyNeg (y : Logical (k + 1) → Bool) :
-        run neg (basis (Sum.elim y (fun _ => false))) =
-          basis (Sum.elim (negateWord y) (fun _ => false)) :=
-      lift_basis _ _ _ _ (negate_basis y)
-    calc
-      _ = run (neg ++ toggleTree t ++ neg) (basis (Sum.elim x (fun _ => false))) := by
-        simp only [p, toggleTree, run_append, af, al, ab]
-      _ = _ := by
-        rw [run_append, run_append, applyNeg, toggleTree_basis, applyNeg, word]
+    have clean := nativeZeroReadout_exact t (all_bits k) (basis x)
+    rw [zeroTest_basis, clean_tensor, clean_tensor, ← tensor_basis, ← tensor_basis] at clean
+    simpa only [p, nativeZeroReadout, toggleTree, run_append, af, al, ab] using clean
 
 
 /-- The clock bound for testing an n-bit word with a balanced AND tree. -/

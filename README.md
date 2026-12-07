@@ -9,7 +9,7 @@ This repository contains the additional material of the paper
 
 | Folder | Material | Status |
 |---|---|---|
-| [`lean/`](lean/) | Lean proofs of the paper results and several extensions | Almost complete |
+| [`lean/`](lean/) | Lean proofs of the paper results and several extensions | Complete |
 | [`explainer/`](explainer/) | Interactive HTML page with graphical explanations of the gadgets in the paper | Placeholder |
 | [`ai-results/`](ai-results/) | AI results that are still to be investigated: not verified by us | Placeholder |
 

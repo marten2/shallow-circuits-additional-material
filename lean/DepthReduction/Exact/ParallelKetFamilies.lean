@@ -51,17 +51,29 @@ private theorem product_index (φ : (i : I) → Ket (V i)) (x : Sigma V → Bool
       FamilyPreparation.product V φ is (x ∘ FamilyPreparation.index V is) = _
     rw [ih, List.map_cons, List.prod_cons]
 
-/-- Apply all placed circuits to the product of their member kets. -/
-theorem family_exact (p : (i : I) → Program (V i)) (φ : (i : I) → Ket (V i)) :
-    run (family p) (productKet φ) = productKet (fun i => run (p i) (φ i)) := by
+/-- An explicit traversal of an independent family. The traversal
+also fixes the order of gates at each clock. -/
+noncomputable def orderedFamily (order : List I) (unique : order.Nodup)
+    (p : (i : I) → Program (V i)) : Program (Sigma V) :=
+  FamilyPreparation.program V (Function.Embedding.refl _) order unique p
+
+omit [Fintype I] in
+theorem orderedFamily_depth (order : List I) (unique : order.Nodup)
+    (p : (i : I) → Program (V i)) (d : ℕ) (dep : ∀ i, depth (p i) ≤ d) :
+    depth (orderedFamily order unique p) ≤ d :=
+  FamilyPreparation.program_depth _ _ _ _ _ _ (fun i _ => dep i)
+
+/-- The specified traversal implements the product when it includes
+every member of the family. -/
+theorem orderedFamily_exact (is : List I) (nd : is.Nodup) (complete : ∀ i, i ∈ is)
+    (p : (i : I) → Program (V i)) (φ : (i : I) → Ket (V i)) :
+    run (orderedFamily is nd p) (productKet φ) = productKet (fun i => run (p i) (φ i)) := by
   classical
-  let is : List I := Finset.univ.toList
-  have nd : is.Nodup := Finset.nodup_toList _
   let pl : Sigma V ↪ Sigma V := Function.Embedding.refl _
   let e := FamilyPreparation.layout V pl is nd
   let U := FamilyPreparation.Unused V pl is nd
   have noWire (b : U) : False := by
-    obtain ⟨q, hq⟩ := index_surj b.val is (by simp [is])
+    obtain ⟨q, hq⟩ := index_surj b.val is (complete b.val.1)
     exact b.property ⟨q, hq⟩
   have realize (η : (i : I) → Ket (V i)) :
       relabel e (tensor (FamilyPreparation.product V η is) (basis (fun _ : U => false))) =
@@ -72,9 +84,17 @@ theorem family_exact (p : (i : I) → Program (V i)) (φ : (i : I) → Ket (V i)
     change FamilyPreparation.product V η is (x ∘ FamilyPreparation.index V is) *
       basis (fun _ : U => false) (fun b => x (e (.inr b))) = _
     rw [rest, product_index]
-    simp [basis, productKet, is]
+    have bag : is.toFinset = (Finset.univ : Finset I) := by ext i; simp [complete]
+    rw [← List.prod_toFinset _ nd, bag]
+    simp [basis, productKet]
   rw [← realize φ, ← realize (fun i => run (p i) (φ i))]
   apply FamilyPreparation.program_exact
+
+/-- Apply all placed circuits to the product of their member kets. -/
+theorem family_exact (p : (i : I) → Program (V i)) (φ : (i : I) → Ket (V i)) :
+    run (family p) (productKet φ) = productKet (fun i => run (p i) (φ i)) := by
+  classical
+  exact orderedFamily_exact _ (Finset.nodup_toList _) (fun i => by simp) p φ
 
 /-- A spectator word can select an arbitrary correlated product input.
 The proof is by slicing the full ket at that word. -/

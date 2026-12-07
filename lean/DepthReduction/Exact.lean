@@ -89,6 +89,7 @@ public import DepthReduction.Exact.SelectTDepth
 public import DepthReduction.Exact.ApproxOrdinary
 public import DepthReduction.Exact.ApproxGeneralized
 public import DepthReduction.Exact.FormulaBarrier
+public import DepthReduction.Exact.FormulaBalancing
 public import DepthReduction.Exact.SharpenedApprox
 public import DepthReduction.Exact.WideFamilies
 public import DepthReduction.Exact.SmallRegister
@@ -134,6 +135,34 @@ public import DepthReduction.Exact.FixedArchitecture
 public import DepthReduction.Exact.ProgrammableFanout
 public import DepthReduction.Exact.ProgrammableLayer
 public import DepthReduction.Exact.SelectShallow
+public import DepthReduction.Exact.VasconcelosAmplification
+public import DepthReduction.Exact.VasconcelosDyadic
+public import DepthReduction.Exact.VasconcelosCompare
+public import DepthReduction.Exact.VasconcelosAddress
+public import DepthReduction.Exact.VasconcelosOAA
+public import DepthReduction.Exact.VasconcelosLCU
+public import DepthReduction.Exact.VasconcelosReflection
+public import DepthReduction.Exact.VasconcelosBoundedDiagonal
+public import DepthReduction.Exact.VasconcelosBounded
+public import DepthReduction.Exact.VasconcelosConsequences
+public import DepthReduction.Exact.VasconcelosWidePlan
+public import DepthReduction.Exact.VasconcelosWideCircuit
+public import DepthReduction.Exact.VasconcelosWideComparison
+public import DepthReduction.Exact.VasconcelosWideFamily
+public import DepthReduction.Exact.VasconcelosWideLeaf
+public import DepthReduction.Exact.VasconcelosWideMerge
+public import DepthReduction.Exact.VasconcelosWideReflection
+public import DepthReduction.Exact.VasconcelosWideTree
+public import DepthReduction.Exact.VasconcelosWideAddressAmplification
+public import DepthReduction.Exact.VasconcelosWideCompareOracle
+public import DepthReduction.Exact.VasconcelosWideResources
+public import DepthReduction.Exact.VasconcelosWideDispatcher
+public import DepthReduction.Exact.VasconcelosWideThreshold
+public import DepthReduction.Exact.VasconcelosWideDiagonal
+public import DepthReduction.Exact.VasconcelosWideFresh
+public import DepthReduction.Exact.VasconcelosWide
+public import DepthReduction.Exact.TightMagicNormalization
+public import DepthReduction.Exact.MagicCollapse50
 
 /-! # Exact-collapse follow-up and applications
 
@@ -143,9 +172,12 @@ constant-depth reduction:
 * Bounded-arity constant T-depth collapse (`Exact.BoundedArity`),
 * Approximate synthesis and generalized collapse (`Exact.ApproxOrdinary`,
   `Exact.ApproxGeneralized`, `Exact.SharpenedApprox`, `Exact.WideFamilies`),
-* Small-register exact synthesis, exact magic collapse, and 736-clock
-  generalized collapse (`Exact.SmallRegister`, `Exact.MagicExactCollapse`,
-  `Exact.GeneralizedCollapse`, `Exact.FastCollapse`),
+* Small-register exact synthesis, exact magic collapse, and generalized
+  collapse (`Exact.SmallRegister`, `Exact.MagicExactCollapse`,
+  `Exact.GeneralizedCollapse`, `Exact.FastCollapse`, `Exact.TightMagicNormalization`,
+  `Exact.MagicCollapse50` — down to `MagicLevel 50` / `≤ 313` physical clocks
+  for exact continuous/generalized collapse and `MagicLevel 22` / depth `≤ 99`
+  for pure native Clifford+T and approximate collapse),
 * Catalytic QFT (`Exact.CatalyticQFT*`) and Shor modular exponentiation
   (`Exact.Shor*`),
 * SELECT, LCU, and QSVT compilers (`Exact.Select*`, `Exact.LCUContinuous`,

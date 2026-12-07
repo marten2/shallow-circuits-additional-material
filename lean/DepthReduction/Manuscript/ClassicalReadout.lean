@@ -86,7 +86,7 @@ theorem family_pullback {I : Type} [Fintype I] {V : I → Type}
 
 /-- The gate-level proof of arbitrary-ket readout. A caller can supply
 either the ordinary or the native circuit for the copy boundary. -/
-theorem clean_readout_path {D S O : Type} [Fintype D] [Fintype S] [Fintype O]
+theorem clean_readout_path_cost {D S O : Type} [Fintype D] [Fintype S] [Fintype O]
     [DecidableEq D] [DecidableEq S] [DecidableEq O]
     (p : Program (D ⊕ S)) (e : Equiv.Perm (D ⊕ S → Bool)) (src : O → D ⊕ S)
     (read : Program ((D ⊕ S) ⊕ O))
@@ -95,6 +95,7 @@ theorem clean_readout_path {D S O : Type} [Fintype D] [Fintype S] [Fintype O]
     (T U : ℕ) (bp : PathBudget.Bound p (fun _ => 0) (fun _ => T))
     (br : PathBudget.Bound read (fun _ => 0) (fun _ => U)) :
     ∃ q : Program ((D ⊕ O) ⊕ S), depth q = 5*depth p+depth read ∧
+      gateCount q ≤ 5*gateCount p + gateCount read ∧
       (OrdinaryProgram p → OrdinaryProgram read → OrdinaryProgram q) ∧
       PathBudget.Bound q (fun _ => 0) (fun _ => T+U+T) ∧
       ∀ ψ, run q (cleanInput ψ) =
@@ -105,11 +106,15 @@ theorem clean_readout_path {D S O : Type} [Fintype D] [Fintype S] [Fintype O]
   let prep := parallel p ([] : Program O)
   let move (x : (D ⊕ S) ⊕ O → Bool) := Sum.elim (e.symm (x ∘ Sum.inl)) (x ∘ Sum.inr)
   let raw := prep ++ read ++ Inverse.program prep
-  refine ⟨raw.map (Layer.rename c.toEmbedding),?_,?_,?_,?_⟩
+  refine ⟨raw.map (Layer.rename c.toEmbedding),?_,?_,?_,?_,?_⟩
   · have dp : depth prep = depth p :=
       (parallel_depth p ([] : Program O)).trans (max_zero _)
     have di := Inverse.depth_program prep
     simp only [raw,depth,List.length_map,List.length_append] at dp di ⊢
+    omega
+  · have inv := gateCount_inverse prep
+    simp only [prep, gateCount_parallel, gateCount_nil, add_zero] at inv
+    simp only [raw, prep, gateCount_rename, gateCount_append, gateCount_parallel, gateCount_nil, add_zero]
     omega
   · intro op or
     have h : OrdinaryProgram prep := ordinary_parallel _ _ op (by simp [OrdinaryProgram])
@@ -163,6 +168,22 @@ theorem clean_readout_path {D S O : Type} [Fintype D] [Fintype S] [Fintype O]
     apply congrArg (relabel c)
     simp only [raw,run_append]
     rw [prepExact,hr,logic,← prepExact,Inverse.cancel]
+
+theorem clean_readout_path {D S O : Type} [Fintype D] [Fintype S] [Fintype O]
+    [DecidableEq D] [DecidableEq S] [DecidableEq O]
+    (p : Program (D ⊕ S)) (e : Equiv.Perm (D ⊕ S → Bool)) (src : O → D ⊕ S)
+    (read : Program ((D ⊕ S) ⊕ O))
+    (hp : ∀ ψ, run p ψ = ψ ∘ e.symm)
+    (hr : ∀ ψ, run read ψ = ψ ∘ Scatter.copyWord (some ∘ src))
+    (T U : ℕ) (bp : PathBudget.Bound p (fun _ => 0) (fun _ => T))
+    (br : PathBudget.Bound read (fun _ => 0) (fun _ => U)) :
+    ∃ q : Program ((D ⊕ O) ⊕ S), depth q = 5*depth p+depth read ∧
+      (OrdinaryProgram p → OrdinaryProgram read → OrdinaryProgram q) ∧
+      PathBudget.Bound q (fun _ => 0) (fun _ => T+U+T) ∧
+      ∀ ψ, run q (cleanInput ψ) =
+        cleanInput (ψ ∘ Exact.RadixNode.outputMove e src) := by
+  obtain ⟨q, d, _, o, b, act⟩ := clean_readout_path_cost p e src read hp hr T U bp br
+  exact ⟨q, d, o, b, act⟩
 
 /-- Clean readout with the original depth and ordinary-gate interface. -/
 theorem clean_readout {D S O : Type} [Fintype D] [Fintype S] [Fintype O]

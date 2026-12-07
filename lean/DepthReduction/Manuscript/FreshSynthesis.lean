@@ -1,6 +1,7 @@
 module
 
 public import DepthReduction.Manuscript.ApproxParallel
+public import DepthReduction.CircuitGateCount
 
 /-! # Serial synthesis with disjoint fresh workspace -/
 
@@ -136,8 +137,8 @@ def FreshBlock.idealRun : List (FreshBlock L) → RegisterKet L →ₗᵢ[ℂ] R
   | b :: bs => (idealRun bs).comp b.ideal
 
 /-- Place modules in a common layout whose workspace is the disjoint
-union of private blocks. The physical error and depth add. -/
-theorem FreshBlock.schedule_with (bs : List (FreshBlock L))
+union of private blocks. The physical error, depth and gate count add. -/
+theorem FreshBlock.schedule_with_cost (bs : List (FreshBlock L))
     (K : ∀ {W : Type} [DecidableEq W], Program W → Prop)
     (empty : ∀ {W : Type} [DecidableEq W], K ([] : Program W))
     (zip : ∀ {A B : Type} [DecidableEq A] [DecidableEq B] (p : Program A) (q : Program B),
@@ -149,11 +150,12 @@ theorem FreshBlock.schedule_with (bs : List (FreshBlock L))
       CleanApprox p (idealRun bs).toContinuousLinearMap (bs.map FreshBlock.error).sum ∧
       depth p = (bs.map (fun b => depth b.program)).sum ∧
       Fintype.card R.Wire = (bs.map (fun b => Fintype.card b.work.Wire)).sum ∧
+      gateCount p = (bs.map (fun b => gateCount b.program)).sum ∧
       ((∀ b ∈ bs, K b.program) → K p) := by
   induction bs with
   | nil =>
     let R : Register := ⟨Empty,inferInstance,inferInstance⟩
-    refine ⟨R,[],⟨1,by simp,?_⟩,rfl,?_,fun _ => empty⟩
+    refine ⟨R,[],⟨1,by simp,?_⟩,rfl,?_,rfl,fun _ => empty⟩
     · simp only [List.map_nil,List.sum_nil,one_smul,norm_le_zero_iff]
       apply sub_eq_zero.mpr
       ext x v
@@ -161,7 +163,7 @@ theorem FreshBlock.schedule_with (bs : List (FreshBlock L))
     · change Fintype.card Empty = 0
       simp
   | cons b bs ih =>
-    obtain ⟨R,q,hq,dq,wq,oq⟩ := ih
+    obtain ⟨R,q,hq,dq,wq,gq,oq⟩ := ih
     let left := (Circuit.parallel b.program ([] : Program R.Wire)).map
       (Layer.rename (Equiv.sumAssoc L b.work.Wire R.Wire).toEmbedding)
     let right := ((Circuit.parallel q ([] : Program b.work.Wire)).map
@@ -177,7 +179,7 @@ theorem FreshBlock.schedule_with (bs : List (FreshBlock L))
     have hright := hr'.rename (Equiv.sumCongr (Equiv.refl L)
       (Equiv.sumComm R.Wire b.work.Wire))
     rw [swap_clean] at hright
-    refine ⟨b.work.sum R,left ++ right,?_,?_,?_,?_⟩
+    refine ⟨b.work.sum R,left ++ right,?_,?_,?_,?_,?_⟩
     · simp only [List.map_cons,List.sum_cons,idealRun]
       have h := hleft.append hright (fun x => le_of_eq (b.ideal.norm_map x))
       exact h
@@ -188,10 +190,41 @@ theorem FreshBlock.schedule_with (bs : List (FreshBlock L))
       rw [lp,rq,dq]
     · change Fintype.card (b.work.Wire ⊕ R.Wire) = _
       simp [wq]
+    · simp only [left, right, gateCount_append, gateCount_rename, gateCount_parallel,
+        gateCount_nil, add_zero, gq, List.map_cons, List.sum_cons]
     · intro h
       exact append _ _
         (rename _ _ (zip _ _ (h b (by simp)) empty))
         (rename _ _ (rename _ _ (zip _ _ (oq (fun c hc => h c (by simp [hc]))) empty)))
+
+/-- Place modules in a common layout whose workspace is the disjoint
+union of private blocks. The physical error and depth add. -/
+theorem FreshBlock.schedule_with (bs : List (FreshBlock L))
+    (K : ∀ {W : Type} [DecidableEq W], Program W → Prop)
+    (empty : ∀ {W : Type} [DecidableEq W], K ([] : Program W))
+    (zip : ∀ {A B : Type} [DecidableEq A] [DecidableEq B] (p : Program A) (q : Program B),
+      K p → K q → K (parallel p q))
+    (rename : ∀ {A B : Type} [DecidableEq A] [DecidableEq B] (e : A ↪ B) (p : Program A),
+      K p → K (p.map (Layer.rename e)))
+    (append : ∀ {W : Type} [DecidableEq W] (p q : Program W), K p → K q → K (p++q)) :
+    ∃ (R : Register) (p : Program (L ⊕ R.Wire)),
+      CleanApprox p (idealRun bs).toContinuousLinearMap (bs.map FreshBlock.error).sum ∧
+      depth p = (bs.map (fun b => depth b.program)).sum ∧
+      Fintype.card R.Wire = (bs.map (fun b => Fintype.card b.work.Wire)).sum ∧
+      ((∀ b ∈ bs, K b.program) → K p) := by
+  obtain ⟨R, p, approx, dep, width, _, closed⟩ := schedule_with_cost bs K empty zip rename append
+  exact ⟨R, p, approx, dep, width, closed⟩
+
+/-- Fresh work scheduling for ordinary circuits with exact gate accounting. -/
+theorem FreshBlock.schedule_cost (bs : List (FreshBlock L)) :
+    ∃ (R : Register) (p : Program (L ⊕ R.Wire)),
+      CleanApprox p (idealRun bs).toContinuousLinearMap (bs.map FreshBlock.error).sum ∧
+      depth p = (bs.map (fun b => depth b.program)).sum ∧
+      Fintype.card R.Wire = (bs.map (fun b => Fintype.card b.work.Wire)).sum ∧
+      gateCount p = (bs.map (fun b => gateCount b.program)).sum ∧
+      ((∀ b ∈ bs, OrdinaryProgram b.program) → OrdinaryProgram p) :=
+  schedule_with_cost bs OrdinaryProgram (by simp [OrdinaryProgram])
+    ordinary_parallel (fun e _ h => ordinary_rename e h) (fun _ _ hp hq => ordinary_append hp hq)
 
 theorem FreshBlock.schedule (bs : List (FreshBlock L)) :
     ∃ (R : Register) (p : Program (L ⊕ R.Wire)),
