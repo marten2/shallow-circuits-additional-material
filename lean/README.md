@@ -559,5 +559,28 @@ emitters (`DepthReduction/Uniform/Logspace.lean`) producing exact, constant-dept
   completion integer `m` (logspace computation of `m` from `1^n` is outside
   scope).
 
+### Optional `cslib` / `cslib-frontier` bridge (`bridges/cslib/`)
+
+The standalone sub-package [`bridges/cslib/`](bridges/cslib/README.md)
+(`DepthReductionCslib`) connects the Mathlib-only core `DepthReduction` library
+to `cslib` (`v4.36.0`) and `cslib-frontier` (`release-v4.36.0`) without adding
+any dependency to `lakefile.toml`:
+
+* **Quantum circuits (`DepthReductionCslib/QuantumCircuit.lean`):** faithful
+  bidirectional semantics between `DepthReduction.Circuit` and
+  `Cslib.Quantum.{Qubits, Gate, PlacedGate, Circuit.eval}`
+  (`eval_gateToCslib`, `eval_programToCslib`, `ofCslibLayeredCliffordT`), plus
+  `manuscript_main_cslib`, `direct_144_cslib`, and `direct_99_cslib`.
+* **Catalytic QFT & Shor (`DepthReductionCslib/CatalyticQFT.lean`):** exact
+  identity `maskWordFourier_eq_cslibQFT` against `Cslib.Quantum.qft (2 ^ n)`,
+  plus `cslib_catalytic_qft_exact`, `cslib_catalytic_qft_exact_uniform`, and
+  `cslib_shor_mod_exp_144`.
+* **Boolean formulas & `NC¹` (`DepthReductionCslib/BooleanCircuits.lean`):**
+  De Morgan formula translation (`ofCslibFormula`),
+  `cslib_formula_oracle_unconditional`,
+  `cslib_superpolynomial_formula_lower_bound`, straight-line circuit leveling
+  (`evaluate_cslibCircuit`), and `cslib_nc1_quantum_oracle` for
+  `Cslib.Circuits.Boolean.NC 1`.
+
 See [RESULTS.md](RESULTS.md) for a concise index of all formalized paper and
 beyond-paper results.
